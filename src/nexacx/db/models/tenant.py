@@ -1,13 +1,13 @@
 from sqlalchemy import Column, Integer, String, ForeignKey
 from sqlalchemy.orm import relationship
-from nexacx.db.models import Base
+from src.nexacx.db.models import Base
 import uuid
 from sqlalchemy.dialects.postgresql import UUID
 
 
 class Tenant(Base):
-    tablename__ = "tenants"
-
+    __tablename__ = "tenants"
+    
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True, nullable=False)
     name = Column(String(255), unique=True, index=True, nullable=False)
     status = Column(String(50), index=True, nullable=False)
