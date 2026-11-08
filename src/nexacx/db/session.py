@@ -32,4 +32,16 @@ class Base(DeclarativeBase):
 
 
 # Dependency for FastAPI routes to inject sessions securely per request
-get_db = AsyncSessionLocal
+async def get_db():
+    """Dependency generator that yields an async database session 
+    and ensures it is safely closed after every request.
+    """
+    async with AsyncSessionLocal() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+        finally:
+            await session.close()

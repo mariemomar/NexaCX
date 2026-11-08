@@ -13,7 +13,12 @@ async def lifespan(app: FastAPI):
     # --- Startup Actions ---
     print("Initializing database connections and agent resources...")
     async with engine.begin() as conn:
-        pass
+        # Create tables if they don't exist
+        if conn:
+            print("Creating database tables...")
+        await conn.run_sync(Base.metadata.create_all)
+        table_names = list(Base.metadata.tables.keys())
+        print(f" Successfully created/verified tables: {table_names}")
 
     
     yield
