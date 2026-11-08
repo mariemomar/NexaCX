@@ -1,8 +1,10 @@
-from sqlalchemy import Column, Integer, String, ForeignKey
-from sqlalchemy.orm import relationship
-from src.nexacx.db.models import Base
 import uuid
+
+from sqlalchemy import Column, String
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship
+
+from .base import Base
 
 
 class Tenant(Base):
@@ -14,5 +16,4 @@ class Tenant(Base):
 
     # Relationship to User model
     users = relationship("User", back_populates="tenant")
-
 

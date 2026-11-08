@@ -1,8 +1,15 @@
 import uuid
+from typing import TYPE_CHECKING, List
+
 from sqlalchemy import ForeignKey, String
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column , relationship
-from src.nexacx.db.models.base import Base
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .associations import user_roles
+from .base import Base
+
+if TYPE_CHECKING:
+    from .role import Role
 
 
 class User(Base):
@@ -28,4 +35,6 @@ class User(Base):
 
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     hashed_password = mapped_column(String(255), nullable=False)
-    role: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    roles: Mapped[List["Role"]] = relationship(
+        "Role", secondary=user_roles, back_populates="users"
+    )
