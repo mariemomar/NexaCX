@@ -1,7 +1,7 @@
 import uuid
 from sqlalchemy import ForeignKey, String
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column , relationship
 from src.nexacx.db.session import Base
 
 
@@ -20,11 +20,12 @@ class User(Base):
     # 2. Corrected spelling and turned into a standard column (optional: add ForeignKey)
     tenant_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), 
+        ForeignKey("tenants.id") ,
         index=True, 
-        nullable=False
-        # Uncomment below if you have a tenants table:
-        #, ForeignKey("tenants.id") 
+        nullable=False,
     )
-    
+    tenant = relationship("Tenant", back_populates="users")
+
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    hashed_password = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(100), index=True, nullable=False)

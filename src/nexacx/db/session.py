@@ -25,12 +25,6 @@ AsyncSessionLocal = async_sessionmaker(
 )
 
 
-class Base(DeclarativeBase):
-    """Base class for all SQLAlchemy ORM models."""
-
-    pass
-
-
 # Dependency for FastAPI routes to inject sessions securely per request
 async def get_db():
     """Dependency generator that yields an async database session 
