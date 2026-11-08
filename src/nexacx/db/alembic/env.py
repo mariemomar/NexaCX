@@ -6,8 +6,8 @@ from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from src.nexacx.config import settings
-from src.nexacx.db.session import Base
-from src.nexacx.db.models import User  # Import your models here
+from src.nexacx.db.models.base import Base
+from src.nexacx.db.models import *  # Import your models here
 
 config = context.config
 

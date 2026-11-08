@@ -2,7 +2,7 @@ import uuid
 from sqlalchemy import ForeignKey, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column , relationship
-from src.nexacx.db.session import Base
+from src.nexacx.db.models.base import Base
 from src.nexacx.db.models import Role
 
 class Permission(Base):
