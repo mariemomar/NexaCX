@@ -17,6 +17,11 @@ uv run alembic revision --autogenerate -m "create user table"
 uv run alembic upgrade head
 ```
 
+## run seed
+```bash
+uv run python -m src.nexacx.db.seed
+```
+
 
 
 

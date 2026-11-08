@@ -12,6 +12,15 @@ services:
     networks:
       - backend
 
+  pgweb:
+      image: sosedoff/pgweb
+      ports:
+        - "8081:8080"
+      environment:
+        - DATABASE_URL=postgres://postgres:postgres_password@postgres:5432/nexacx_db?sslmode=disable
+      depends_on:
+        - postgres
+
 
 volumes:
   postgres_data:

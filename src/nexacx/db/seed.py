@@ -18,26 +18,26 @@ async def seed_database():
     async with AsyncSessionLocal() as session:
         async with session.begin():
             # 1. Create a Test Tenant
-            tenant = Tenant(name="Acme Corporation", status="active")
+            tenant = Tenant(name="Acme Crporation", status="active")
             session.add(tenant)
             await session.flush()
             print(f"Created Tenant: {tenant.name} (ID: {tenant.id})")
 
             user = User(
-                email="admin@acme.com",
-                hashed_password="$4m$6t$fakehashedpasswordstringforsecuretesting",
+                email="admin@acme.co",
+                hashed_password="$4m$6t$fakehashedpasswordstrigforsecuretesting",
                 tenant_id=tenant.id
             )
             session.add(user)
             print(f"Created User: {user.email} linked to tenant {tenant.name}")
 
             role = Role(
-                name="Admin",
+                name="Admi",
                 description="Administrator role with full access",
                 users=[user],
             )
             session.add(role)
-            print(f"Created Role: {role.name}, linked to user {role.users[0].email}")
+            print(f"Created Role: {role.name}, linked to user {user.email}")
             roles = await session.scalars(select(Role))
             print(f"Current Roles in DB: {roles.all()}")
 
