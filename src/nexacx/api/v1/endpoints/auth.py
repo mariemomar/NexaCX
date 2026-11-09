@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.nexacx.db.session import get_db
 from src.nexacx.security.password import get_password_hash , verify_password
-from src.nexacx.schemas import UserRegister, UserLogin , TokenResponse
+from src.nexacx.schemas import UserRegister, UserLogin , TokenResponse , UserResponse
 from sqlalchemy import select
 from src.nexacx.db.models import User , Tenant
 import uuid
@@ -156,7 +156,10 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession
             detail="Invalid token.",
         )
     result = await db.execute(
-        select(User).where(User.id == user_id)
+        select(User).options(
+            selectinload(User.tenant),
+            selectinload(User.roles),
+        ).where(User.id == user_id)
     )   
     user = result.scalars().first()
     if not user:
@@ -166,9 +169,9 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession
         )
     return user
 
-@auth_router.get("/me", response_model=UserRegister)
+@auth_router.get("/me", response_model=UserResponse)
 async def get_current_user_info(current_user: User = Depends(get_current_user)):
-    return UserRegister(
+    return UserResponse(
         email=current_user.email,
         tenant_name=current_user.tenant.name if current_user.tenant else None
     )
