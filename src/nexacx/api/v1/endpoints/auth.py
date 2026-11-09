@@ -1,17 +1,18 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from src.nexacx.db.session import get_async_session
+from src.nexacx.db.session import get_db
 from src.nexacx.security.password import get_password_hash , verify_password
 from src.nexacx.schemas import UserRegister, UserLogin , TokenResponse
 from sqlalchemy import select
 from src.nexacx.db.models import User , Tenant
 import uuid
 from src.nexacx.security.jwt import create_access_token
+from sqlalchemy.orm import selectinload  # 1. Import selectinload
 
 auth_router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 @auth_router.post("/register" , status_code = status.HTTP_201_CREATED)
-async def register_user(user_register: UserRegister, db: AsyncSession = Depends(get_async_session)):
+async def register_user(user_register: UserRegister, db: AsyncSession = Depends(get_db)):
     # Check if the user already exists using email or the tenant name
     existing_user = await db.execute(
         select(User).where(User.email == user_register.email)
@@ -59,11 +60,14 @@ async def register_user(user_register: UserRegister, db: AsyncSession = Depends(
     }
 
 
-auth_router.post("/login", response_model=TokenResponse)
-async def login_user(user_login: UserLogin, db: AsyncSession = Depends(get_async_session)):
+@auth_router.post("/login", response_model=TokenResponse)
+async def login_user(user_login: UserLogin, db: AsyncSession = Depends(get_db)):
 
     result = await db.execute(
-        select(User).where(User.email == user_login.email)
+        select(User).options(
+            selectinload(User.tenant), 
+            selectinload(User.roles)
+        ).where(User.email == user_login.email)
     )
     user = result.scalars().first()
 
@@ -89,5 +93,5 @@ async def login_user(user_login: UserLogin, db: AsyncSession = Depends(get_async
     }
 
     access_token = create_access_token(data=token_payload)
-    return TokenResponse(asccess_token=access_token, token_type="bearer")
+    return TokenResponse(access_token=access_token, token_type="bearer")
     

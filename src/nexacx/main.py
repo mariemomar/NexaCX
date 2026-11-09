@@ -2,10 +2,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from src.nexacx.config import settings
-from src.nexacx.db.session import get_db, engine , Base
+from src.nexacx.db.session import get_db, engine 
+from src.nexacx.db.models.base import Base
 from src.nexacx.db.models import User  
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from src.nexacx.api.v1.router import api_router
 
 
 @asynccontextmanager
@@ -33,6 +35,7 @@ app = FastAPI(
     # openapi_url=f"{settings.API_V1_STR}/openapi.json",
     lifespan=lifespan,
 )
+app.include_router(api_router, prefix=settings.API_V1_STR)
 
 # Configure CORS Middleware (adjust origins for production)
 app.add_middleware(
