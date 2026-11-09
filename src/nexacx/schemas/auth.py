@@ -5,7 +5,7 @@ import uuid
 class UserRegister(BaseModel):
     email: EmailStr
     password: str= Field(..., min_length=8, max_length=128)
-    tenant_id: uuid.UUID
+    tenant_name: str = Field(..., min_length=2, max_length=100)
 
 class UserLogin(BaseModel):
     email: EmailStr
