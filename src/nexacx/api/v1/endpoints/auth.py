@@ -6,8 +6,11 @@ from src.nexacx.schemas import UserRegister, UserLogin , TokenResponse
 from sqlalchemy import select
 from src.nexacx.db.models import User , Tenant
 import uuid
-from src.nexacx.security.jwt import create_access_token
-from sqlalchemy.orm import selectinload  # 1. Import selectinload
+from src.nexacx.security.jwt import create_access_token , create_refresh_token , verify_token
+from sqlalchemy.orm import selectinload  
+from src.nexacx.schemas.auth import RefreshTokenRequest
+from fastapi.security import OAuth2PasswordBearer
+
 
 auth_router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -86,12 +89,87 @@ async def login_user(user_login: UserLogin, db: AsyncSession = Depends(get_db)):
     # Generate JWT token
 
     token_payload = {
-        "user_id": str(user.id),
+        "sub": str(user.id),
         "tenant_id": str(user.tenant_id),
         "email": user.email,
         "roles": [role.name for role in user.roles] if hasattr(user, "roles") else []
     }
 
+
     access_token = create_access_token(data=token_payload)
-    return TokenResponse(access_token=access_token, token_type="bearer")
+    refresh_token = create_refresh_token(data=token_payload)
+    # verify the token to ensure it's valid
+    verify_token(access_token  , expected_type="access")
+
+    return TokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        token_type="bearer"
+    )
+
+@auth_router.post("/refresh", response_model=TokenResponse)
+async def refresh_token(refresh_request: RefreshTokenRequest , db: AsyncSession = Depends(get_db)):
+
+    payload = verify_token(refresh_request.refresh_token , expected_type="refresh")
+    user_id = payload.get("sub")
+    if not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token.",
+        )
+    result = await db.execute(
+        select(User).options(
+            selectinload(User.tenant), 
+            selectinload(User.roles)
+        ).where(User.id == user_id) 
+    )
+    user = result.scalars().first()
+    if not user or not user.tenant or user.tenant.status != "active":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User or tenant is not active.",
+        )
+    # create a refresh token payload
+    token_payload = {
+        "sub": str(user.id),
+        "email": user.email,
+        "tenant_id": str(user.tenant_id),
+        "roles": [role.name for role in user.roles] if hasattr(user, "roles") else []
+    }
+    new_access_token = create_access_token(data=token_payload)
+
+    return TokenResponse(
+    access_token=new_access_token,
+    refresh_token=refresh_request.refresh_token,
+    token_type="bearer"
+    )
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+
+async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession = Depends(get_db))-> User:
+
+    payload = verify_token(token, "access")
+    user_id = payload.get("sub")
+    if not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token.",
+        )
+    result = await db.execute(
+        select(User).where(User.id == user_id)
+    )   
+    user = result.scalars().first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found.",
+        )
+    return user
+
+@auth_router.get("/me", response_model=UserRegister)
+async def get_current_user_info(current_user: User = Depends(get_current_user)):
+    return UserRegister(
+        email=current_user.email,
+        tenant_name=current_user.tenant.name if current_user.tenant else None
+    )
     
