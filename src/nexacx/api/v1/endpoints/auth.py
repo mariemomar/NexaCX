@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.nexacx.db.session import get_async_session
-from src.nexacx.security.password import get_password_hash
+from src.nexacx.security.password import get_password_hash , verify_password
 from src.nexacx.schemas import UserRegister, UserLogin , TokenResponse
 from sqlalchemy import select
 from src.nexacx.db.models import User , Tenant
 import uuid
+from src.nexacx.security.jwt import create_access_token
 
 auth_router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -56,3 +57,37 @@ async def register_user(user_register: UserRegister, db: AsyncSession = Depends(
         "user_id": str(new_user.id),
         "tenant": new_tenant.name,
     }
+
+
+auth_router.post("/login", response_model=TokenResponse)
+async def login_user(user_login: UserLogin, db: AsyncSession = Depends(get_async_session)):
+
+    result = await db.execute(
+        select(User).where(User.email == user_login.email)
+    )
+    user = result.scalars().first()
+
+    if not user or not verify_password(user_login.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
+
+    if user.tenant.status != "active":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tenant is not active.",
+        )
+    
+    # Generate JWT token
+
+    token_payload = {
+        "user_id": str(user.id),
+        "tenant_id": str(user.tenant_id),
+        "email": user.email,
+        "roles": [role.name for role in user.roles] if hasattr(user, "roles") else []
+    }
+
+    access_token = create_access_token(data=token_payload)
+    return TokenResponse(asccess_token=access_token, token_type="bearer")
+    
