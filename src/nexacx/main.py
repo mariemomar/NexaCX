@@ -2,12 +2,29 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from src.nexacx.config import settings
-from src.nexacx.db.session import get_db, engine 
+from src.nexacx.db.session import get_db, engine, AsyncSessionLocal 
 from src.nexacx.db.models.base import Base
-from src.nexacx.db.models import User  
+from src.nexacx.db.models import User , Role 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.nexacx.api.v1.router import api_router
+
+
+async def seed_initial_roles():
+    default_roles = ["Manager" , "Agent"]
+    async with AsyncSessionLocal() as session:
+        async with session.begin():
+            for role_name in default_roles:
+                result = await session.execute(select(Role).where(Role.name == role_name))
+                existing_role = result.scalars().first()
+                if not existing_role:
+                    new_role = Role(
+                        name = role_name , 
+                        description = f"\default {role_name} Role"
+                    )
+                    session.add(new_role)
+                    print(f"seeded role: {role_name}")
+            await session.commit()
 
 
 @asynccontextmanager

@@ -4,7 +4,7 @@ from src.nexacx.db.session import get_db
 from src.nexacx.security.password import get_password_hash , verify_password
 from src.nexacx.schemas import UserRegister, UserLogin , TokenResponse , UserResponse
 from sqlalchemy import select
-from src.nexacx.db.models import User , Tenant
+from src.nexacx.db.models import User , Tenant , Role
 import uuid
 from src.nexacx.security.jwt import create_access_token , create_refresh_token , verify_token
 from sqlalchemy.orm import selectinload  
@@ -44,12 +44,22 @@ async def register_user(user_register: UserRegister, db: AsyncSession = Depends(
     db.add(new_tenant)
     await db.flush()
 
+    role_result = await db.execute(select(Role).where(Role.name == "Manager"))
+    manager_role = role_result.scalars().first()
+    
+    if not manager_role:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Default system role not found. Run database seeders."
+        )
+
     hashed_password = get_password_hash(user_register.password)
     new_user = User(
         id=uuid.uuid4(),
         email=user_register.email,
         hashed_password=hashed_password,
-        tenant_id=new_tenant.id
+        tenant_id=new_tenant.id,
+        roles = [manager_role]
     )
     db.add(new_user)
 
@@ -60,6 +70,7 @@ async def register_user(user_register: UserRegister, db: AsyncSession = Depends(
         "message": "User registered successfully.",
         "user_id": str(new_user.id),
         "tenant": new_tenant.name,
+        "role" : [new_user.roles]
     }
 
 
