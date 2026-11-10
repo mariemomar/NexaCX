@@ -2,15 +2,16 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.nexacx.db.session import get_db
 from src.nexacx.security.password import get_password_hash , verify_password
-from src.nexacx.schemas import UserRegister, UserLogin , TokenResponse , UserResponse
+from src.nexacx.schemas import UserRegister, UserLogin , TokenResponse , UserResponse , AcceptInvitationRequest
 from sqlalchemy import select
-from src.nexacx.db.models import User , Tenant , Role
+from src.nexacx.db.models import User , Tenant , Role , Invitation
 import uuid
 from src.nexacx.security.jwt import create_access_token , create_refresh_token , verify_token
 from sqlalchemy.orm import selectinload  
 from src.nexacx.schemas.auth import RefreshTokenRequest
+from src.nexacx.security.password import get_password_hash
 from fastapi.security import OAuth2PasswordBearer
-
+from datetime import timezone , datetime
 
 auth_router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -196,4 +197,57 @@ async def get_current_user_info(current_user: User = Depends(get_current_user)):
         email=current_user.email,
         tenant_name=current_user.tenant.name if current_user.tenant else None
     )
+
+
+@auth_router.post("/accept-invite" , status_code=status.HTTP_201_CREATED)
+async def accept_invitation(
+    body: AcceptInvitationRequest , db:AsyncSession = Depends(get_db)
+    ):
+    # find invitation by token 
+    result = await db.execute(select(Invitation).where(Invitation.token == body.token))
+    invite = result.scalars().first()
+
+    if not invite:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail = "Invalid invitation token"
+        )
+
+    # verify if it is expired or used
+    if invite.is_used:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail = "This invitation already has been used!"
+        )
+
+    if datetime.now(timezone.utc) > invite.expires_at:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail = "This invitation has expired!"
+            )
     
+    role_result = await db.execute(select(Role).where(Role.id == invite.role_id))
+    role = role_result.scalars().first()
+
+    # 4. Create the new user and tie them directly to the manager's tenant_id!
+    hashed_pwd = get_password_hash(body.password)  
+    new_user = User(
+        email=invite.email,
+        hashed_password=hashed_pwd,
+        tenant_id=invite.tenant_id,  # Inherits the exact tenant workspace
+        roles=[role] if role else []
+    )
+
+    db.add(new_user)
+
+    # 5. Mark invitation as used so it can't be reused
+    invite.is_used = True
+
+    await db.commit()
+    await db.refresh(new_user)
+
+    return {
+        "message": "Account created successfully. You can now log in.",
+        "email": new_user.email,
+        "tenant_id": str(new_user.tenant_id)
+    }
