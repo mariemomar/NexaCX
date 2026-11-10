@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import uuid
 
 class Invitation(Base):
+    __tablename__ = "invitations"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email = Column(String, nullable=False, index=True)
