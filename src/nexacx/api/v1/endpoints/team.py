@@ -34,7 +34,7 @@ async def invite_team_member(
             detail="A user with this email already exists"
         )
     
-    role_result = db.execute(select(Role).where(Role.name == body.role_name))
+    role_result = await db.execute(select(Role).where(Role.name == body.role_name))
     target_role = role_result.scalars().first()
     if not target_role:
         raise HTTPException(
@@ -56,5 +56,9 @@ async def invite_team_member(
     db.add(invitation)
     await db.commit()
     await db.refresh(invitation)
-    
+    return {
+        "message": f"Invitation successfully sent to {body.email}",
+        "invite_token": invitation.token  # Return for easy testing in Postman/Swagger
+    }
+
 

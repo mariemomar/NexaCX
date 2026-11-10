@@ -20,7 +20,7 @@ async def seed_initial_roles():
                 if not existing_role:
                     new_role = Role(
                         name = role_name , 
-                        description = f"\default {role_name} Role"
+                        description = f"\\default {role_name} Role"
                     )
                     session.add(new_role)
                     print(f"seeded role: {role_name}")
@@ -38,6 +38,7 @@ async def lifespan(app: FastAPI):
         await conn.run_sync(Base.metadata.create_all)
         table_names = list(Base.metadata.tables.keys())
         print(f" Successfully created/verified tables: {table_names}")
+        await seed_initial_roles()
 
     
     yield

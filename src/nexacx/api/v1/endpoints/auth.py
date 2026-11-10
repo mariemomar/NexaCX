@@ -66,11 +66,21 @@ async def register_user(user_register: UserRegister, db: AsyncSession = Depends(
     await db.commit()
     await db.refresh(new_user)
 
+    result = await db.execute(
+    select(User)
+    .options(
+            selectinload(User.tenant),
+            selectinload(User.roles)
+        )
+        .where(User.id == new_user.id)
+    )
+    fully_loaded_user = result.scalars().first()
+
     return {
         "message": "User registered successfully.",
-        "user_id": str(new_user.id),
-        "tenant": new_tenant.name,
-        "role" : [new_user.roles]
+        "user_id": str(fully_loaded_user.id),
+        "tenant": fully_loaded_user.tenant,
+        "role" : [role.name for role in fully_loaded_user.roles]
     }
 
 
