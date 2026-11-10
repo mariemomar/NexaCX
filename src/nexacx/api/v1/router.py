@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from .endpoints import auth_router
+from .endpoints import auth_router , invitation_router
 
 api_router = APIRouter()
 
