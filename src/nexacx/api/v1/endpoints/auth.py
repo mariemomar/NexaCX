@@ -4,6 +4,7 @@ from src.nexacx.db.session import get_db
 from src.nexacx.security.password import get_password_hash , verify_password
 from src.nexacx.schemas import UserRegister, UserLogin , TokenResponse , UserResponse , AcceptInvitationRequest
 from sqlalchemy import select
+from src.nexacx.db.models.role import Role
 from src.nexacx.db.models import User , Tenant , Role , Invitation
 import uuid
 from src.nexacx.security.jwt import create_access_token , create_refresh_token , verify_token
@@ -180,7 +181,7 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession
     result = await db.execute(
         select(User).options(
             selectinload(User.tenant),
-            selectinload(User.roles),
+            selectinload(User.roles).selectinload(Role.permissions),
         ).where(User.id == user_id)
     )   
     user = result.scalars().first()

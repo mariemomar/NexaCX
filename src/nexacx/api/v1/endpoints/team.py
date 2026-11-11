@@ -9,12 +9,14 @@ from src.nexacx.api.v1.endpoints.auth import get_current_user
 from src.nexacx.db.session import get_db
 from src.nexacx.db.models import User , Role , Invitation
 from src.nexacx.schemas import InviteRequest , DeleteMemberRequest
+from src.nexacx.api.v1.deps import require_permission
 
 team_router = APIRouter(prefix="/team" , tags=["Team Management"])
 
 @team_router.post("/invite" , status_code = status.HTTP_201_CREATED)
 async def invite_team_member(
     body:InviteRequest,
+    # current_user: User = Depends(require_permission("team:invite")),
     current_user: User = Depends(get_current_user),
     db : AsyncSession = Depends(get_db)
 ):
@@ -64,7 +66,10 @@ async def invite_team_member(
 
 
 @team_router.delete("/delete" ,  status_code = status.HTTP_200_OK)
-async def remove_team_member(body:DeleteMemberRequest , current_user : User = Depends(get_current_user),db:AsyncSession = Depends(get_db)):
+async def remove_team_member(
+    body:DeleteMemberRequest,
+    current_user : User = Depends(require_permission("team:remove")),
+    db:AsyncSession = Depends(get_db)):
 
     # check if it is a manager
     is_manager = any(
