@@ -7,9 +7,10 @@ if not __package__:
     __package__ = "src.nexacx.db"
 
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 from .session import AsyncSessionLocal
-from .models import Role, Tenant, User
+from .models import Role, Tenant, User , Permission
 
 
 async def seed_database():
@@ -43,5 +44,60 @@ async def seed_database():
 
     print("✨ Database seeded and relationships tested successfully!")
 
+async def seed_permissions_and_roles():
+    # Define core system permissions
+    permissions_data = [
+        {"name": "team:invite", "description": "Can invite new members to the workspace"},
+        {"name": "team:remove", "description": "Can remove members from the workspace"},
+        ]
+
+    # Insert permissions if they don't exist
+    async with AsyncSessionLocal() as session:
+        async with session.begin():
+            permission_objects = {}
+            for perm_data in permissions_data:
+                result = await session.execute(
+                    select(Permission).where(Permission.name == perm_data["name"])
+                )
+                permission = result.scalars().first()
+                
+                if not permission:
+                    permission = Permission(
+                        name=perm_data["name"],
+                        description=perm_data["description"]
+                    )
+                    session.add(permission)
+                    await session.flush()  # Flush to assign IDs
+                
+                permission_objects[perm_data["name"]] = permission
+
+            # 2. Ensure Roles Exist (Manager, Agent)
+            roles_config = {
+                "Manager": ["team:invite", "team:remove"],
+                "Agent": []
+            }
+
+            for role_name, allowed_perms in roles_config.items():
+                result = await session.execute(
+                    select(Role).options(selectinload(Role.permissions)).where(Role.name == role_name)
+                )
+                role = result.scalars().first()
+
+                if not role:
+                    role = Role(name=role_name, description=f"Default {role_name} role")
+                    session.add(role)
+                    await session.flush()
+
+                # 3. Assign Permissions to the Role
+                role.permissions = [
+                    permission_objects[p_name] for p_name in allowed_perms 
+                    if p_name in permission_objects
+                ]
+
+            await session.commit()
+            print("Permissions and roles seeded successfully!")
+
+
+
 if __name__ == "__main__":
-    asyncio.run(seed_database())
+    asyncio.run(seed_permissions_and_roles())
