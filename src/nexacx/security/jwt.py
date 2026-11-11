@@ -4,9 +4,9 @@ from fastapi import HTTPException, status
 from src.nexacx.config import settings
 
 SECRET_KEY =  getattr(settings, "SECRET_KEY", "default_secret_key")
-ALGORITHM = "HS256" 
-EXPIRATION_MINUTES = 30
-REFRESH_TOKEN_EXPIRATION_DAYS = 7
+ALGORITHM = settings.TOKEN_ALGORITHM 
+EXPIRATION_MINUTES = settings.ACCESS_TOKEN_EXPIRE_MINUTES
+REFRESH_TOKEN_EXPIRATION_DAYS = settings.REFRESH_TOKEN_EXPIRE_DAYS
 
 def create_access_token(data: dict, expires_delta: timedelta = None):
     to_encode = data.copy()
