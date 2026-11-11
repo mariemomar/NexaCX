@@ -1,2 +1,2 @@
 from .auth import auth_router
-from .team import invitation_router
+from .team import team_router

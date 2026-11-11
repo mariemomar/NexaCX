@@ -7,3 +7,6 @@ class InviteRequest(BaseModel):
 class AcceptInvitationRequest(BaseModel):
     token:str
     password:str= Field(..., min_length=8, max_length=128)
+
+class DeleteMemberRequest(BaseModel):
+    email: EmailStr
