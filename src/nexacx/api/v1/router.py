@@ -1,9 +1,10 @@
 from fastapi import APIRouter
 
-from .endpoints import auth_router , team_router
+from .endpoints import auth_router , team_router , customers_router
 
 api_router = APIRouter()
 
 # Include the auth router
 api_router.include_router(auth_router)
 api_router.include_router(team_router)
+api_router.include_router(customers_router)
