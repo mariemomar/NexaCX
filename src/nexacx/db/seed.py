@@ -49,6 +49,8 @@ async def seed_permissions_and_roles():
     permissions_data = [
         {"name": "team:invite", "description": "Can invite new members to the workspace"},
         {"name": "team:remove", "description": "Can remove members from the workspace"},
+        {"name":"customers:read" , "description" : "Can view customer profiles"},
+        {"name":"customers:write" , "description": "Can create or update customer profiles"}
         ]
 
     # Insert permissions if they don't exist
@@ -73,8 +75,8 @@ async def seed_permissions_and_roles():
 
             # 2. Ensure Roles Exist (Manager, Agent)
             roles_config = {
-                "Manager": ["team:invite", "team:remove"],
-                "Agent": []
+                "Manager": ["team:invite", "team:remove" , "customers:read" , "customers:write"],
+                "Agent": ["customers:read" , "customers:write"]
             }
 
             for role_name, allowed_perms in roles_config.items():
