@@ -17,3 +17,6 @@ class Tenant(Base):
     # Relationship to User model
     users = relationship("User", back_populates="tenant")
 
+    # Relationship to Customer model
+    customers = relationship("Customer", back_populates="tenant")
+
