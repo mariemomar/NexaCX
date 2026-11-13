@@ -21,7 +21,7 @@ uv run alembic upgrade head
 ```bash
 uv run python -m src.nexacx.db.seed
 ```
-
-
-
-
+## if error of DEBUG
+```bash
+python src/nexacx/db/seed.py 
+```
