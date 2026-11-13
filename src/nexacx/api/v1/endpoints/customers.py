@@ -55,7 +55,7 @@ async def list_customers(
         "data": customers
     }
 
-@customers_router.post("/create" , response_model = CustomerResponse , status_code= status.HTTP_201_CREATED)
+@customers_router.post("/" , response_model = CustomerResponse , status_code= status.HTTP_201_CREATED)
 async def create_customer(
     body: CustomerCreate,
     current_user:User = Depends(require_permission("customers:write")),

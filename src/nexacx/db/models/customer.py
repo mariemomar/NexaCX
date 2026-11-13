@@ -22,3 +22,4 @@ class Customer(Base):
 
     # Relationships
     tenant = relationship("Tenant", back_populates="customers")
+    orders = relationship("Order", back_populates="customer")
