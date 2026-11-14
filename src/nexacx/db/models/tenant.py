@@ -21,4 +21,5 @@ class Tenant(Base):
     customers = relationship("Customer", back_populates="tenant")
 
     orders = relationship("Order" , back_populates="tenant")
+    invoices = relationship("Invoice" , back_populates="tenant")
 

@@ -24,3 +24,4 @@ class Order(Base):
     tenant = relationship("Tenant")
     customer = relationship("Customer" , back_populates="orders")
     tracking_events = relationship("OrderTrackingEvent", back_populates="order", cascade="all, delete-orphan")
+    invoice = relationship("Invoice" , back_populates="order")

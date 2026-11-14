@@ -7,5 +7,6 @@ from .invitation import Invitation
 from .customer import Customer
 from .order import Order
 from .order_tracking import OrderTrackingEvent
+from .invoice import Invoice
 
-__all__ = ["Base", "Permission", "Role", "Tenant", "User" , "Invitation" , "Customer" , "Order"]
+__all__ = ["Base", "Permission", "Role", "Tenant", "User" , "Invitation" , "Customer" , "Order" , "OrderTrackingEvent" , "Invoice"]

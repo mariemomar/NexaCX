@@ -23,3 +23,4 @@ class Customer(Base):
     # Relationships
     tenant = relationship("Tenant", back_populates="customers")
     orders = relationship("Order", back_populates="customer", cascade="all, delete-orphan")
+    invoices = relationship("Invoice", back_populates="customer", cascade="all, delete-orphan")
