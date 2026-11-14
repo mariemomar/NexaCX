@@ -8,5 +8,6 @@ from .customer import Customer
 from .order import Order
 from .order_tracking import OrderTrackingEvent
 from .invoice import Invoice
+from .payment import PaymentTransaction
 
 __all__ = ["Base", "Permission", "Role", "Tenant", "User" , "Invitation" , "Customer" , "Order" , "OrderTrackingEvent" , "Invoice"]

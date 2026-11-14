@@ -23,3 +23,5 @@ class Tenant(Base):
     orders = relationship("Order" , back_populates="tenant")
     invoices = relationship("Invoice" , back_populates="tenant")
 
+    payment_transactions = relationship("PaymentTransaction" , back_populates="tenant" , cascade="all, delete-orphan")
+
