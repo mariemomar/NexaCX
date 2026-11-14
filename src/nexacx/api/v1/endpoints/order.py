@@ -6,8 +6,8 @@ import uuid
 from typing import Optional
 
 from src.nexacx.db.session import get_db
-from src.nexacx.db.models import User , Customer, Order
-from src.nexacx.schemas.order import OrderCreate, OrderUpdate, OrderResponse
+from src.nexacx.db.models import User , Customer, Order , OrderTrackingEvent
+from src.nexacx.schemas import OrderCreate, OrderUpdate, OrderResponse , OrderTrackingResponse , OrderTrackingCreate
 from src.nexacx.api.v1.deps import require_permission
 
 order_router = APIRouter(prefix="/orders", tags=["Order Management"])
@@ -125,3 +125,106 @@ async def delete_order(
     await db.delete(order)
     await db.commit()
     return {"message": "Order deleted successfully", "order_id": str(order_id)}
+
+@order_router.post("/{order_id}/tracking" , response_model = OrderTrackingResponse ,status_code=status.HTTP_201_CREATED)
+async def add_order_tracking_event(
+    order_id : uuid.UUID,
+    body: OrderTrackingCreate,
+    current_user:User = Depends(require_permission("orders:write")),
+    db: AsyncSession = Depends(get_db)
+):
+    # 1. Verify the order exists and belongs to the user's tenant
+    order_result = await db.execute(
+        select(Order)
+        .where(Order.id == order_id)
+        .where(Order.tenant_id == current_user.tenant_id)
+    )
+    order = order_result.scalars().first()
+
+    if not order:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Order not found in your workspace."
+        )
+
+    # 2. Automatically update the order's primary status to match the latest milestone
+    order.status = body.status
+
+    # 3. Create the new tracking event
+    tracking_event = OrderTrackingEvent(
+        tenant_id=current_user.tenant_id,
+        order_id=order_id,
+        status=body.status,
+        location=body.location,
+        description=body.description
+    )
+
+    db.add(tracking_event)
+    await db.commit()
+    await db.refresh(tracking_event)
+    return tracking_event
+
+@order_router.get("/{order_id}/tracking", status_code=status.HTTP_200_OK)
+async def get_order_tracking_timeline(
+    order_id: uuid.UUID,
+    current_user: User = Depends(require_permission("orders:read")),
+    db: AsyncSession = Depends(get_db)
+):
+    # 1. Verify order ownership
+    order_result = await db.execute(
+        select(Order)
+        .where(Order.id == order_id)
+        .where(Order.tenant_id == current_user.tenant_id)
+    )
+    if not order_result.scalars().first():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Order not found in your workspace."
+        )
+
+    # 2. Fetch all tracking history events sorted chronologically
+    tracking_result = await db.execute(
+        select(OrderTrackingEvent)
+        .where(OrderTrackingEvent.order_id == order_id)
+        .order_by(OrderTrackingEvent.created_at.asc())
+    )
+    events = tracking_result.scalars().all()
+
+    return {
+        "order_id": str(order_id),
+        "timeline": events
+    }
+
+@order_router.get("/customer/{customer_id}", status_code=status.HTTP_200_OK)
+async def list_orders_by_customer(
+    customer_id: uuid.UUID,
+    current_user: User = Depends(require_permission("orders:read")),
+    db: AsyncSession = Depends(get_db)
+):
+    # 1. Verify customer exists in workspace
+    customer_check = await db.execute(
+        select(Customer)
+        .where(Customer.id == customer_id)
+        .where(Customer.tenant_id == current_user.tenant_id)
+    )
+    if not customer_check.scalars().first():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Customer not found in your workspace."
+        )
+
+    # 2. Fetch all orders for this specific customer
+    result = await db.execute(
+        select(Order)
+        .where(Order.customer_id == customer_id)
+        .where(Order.tenant_id == current_user.tenant_id)
+        .order_by(Order.created_at.desc())
+    )
+    orders = result.scalars().all()
+
+    return {
+        "customer_id": str(customer_id),
+        "total_orders": len(orders),
+        "data": orders
+    }
+

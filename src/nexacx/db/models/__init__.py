@@ -6,5 +6,6 @@ from .user import User
 from .invitation import Invitation
 from .customer import Customer
 from .order import Order
+from .order_tracking import OrderTrackingEvent
 
 __all__ = ["Base", "Permission", "Role", "Tenant", "User" , "Invitation" , "Customer" , "Order"]
