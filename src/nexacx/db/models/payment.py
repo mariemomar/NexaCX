@@ -23,3 +23,4 @@ class PaymentTransaction(Base):
     # Relationships
     tenant = relationship("Tenant", back_populates="payment_transactions")
     invoice = relationship("Invoice", back_populates="payment_transactions")
+    refunds = relationship("Refund" , back_populates="payment_transaction" , cascade="all, delete-orphan")

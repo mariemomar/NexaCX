@@ -27,3 +27,4 @@ class Invoice(Base):
     customer = relationship("Customer")
     order = relationship("Order")
     payment_transactions = relationship("PaymentTransaction" , back_populates="invoice" , cascade="all, delete-orphan")
+    refunds = relationship("Refund" , back_populates="invoice" , cascade="all, delete-orphan" )
