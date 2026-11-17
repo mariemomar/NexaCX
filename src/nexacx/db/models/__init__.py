@@ -10,5 +10,6 @@ from .order_tracking import OrderTrackingEvent
 from .invoice import Invoice
 from .payment import PaymentTransaction
 from .refund import Refund
+from .otp import ChatOTPVerification
 
-__all__ = ["Base", "Permission", "Role", "Tenant", "User" , "Invitation" , "Customer" , "Order" , "OrderTrackingEvent" , "Invoice" , "Refund"]
+__all__ = ["Base", "Permission", "Role", "Tenant", "User" , "Invitation" , "Customer" , "Order" , "OrderTrackingEvent" , "Invoice" , "Refund" , "ChatOTPVerification"]
