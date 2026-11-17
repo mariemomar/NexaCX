@@ -23,6 +23,18 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
+# ["OPENAI" , "COHERE" , "OLLAMA"]
+LLM_PROVIDER : str = ""
+
+# openai
+OPENAI_API_KEY : str = ""
+OPENAI_MODEL : str = ""
+# cohere
+COHERE_API_KEY : str = ""
+COHERE_MODEL : str = ""
+
+LLM_TEMPERATURE : str = 0.7
+LLM_TIMEOUT : str = 30.0
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
     )
