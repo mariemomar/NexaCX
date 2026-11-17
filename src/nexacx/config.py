@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     TOKEN_ALGORITHM:str
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    SESSION_EXPIRE_HOURS:int = 2
 
     # ["OPENAI" , "COHERE" , "OLLAMA"]
     LLM_PROVIDER : str = ""
@@ -33,8 +34,9 @@ class Settings(BaseSettings):
     COHERE_API_KEY : str = ""
     COHERE_MODEL : str = ""
 
-    LLM_TEMPERATURE : str = 0.7
-    LLM_TIMEOUT : str = 30.0
+    LLM_TEMPERATURE : float = 0.7
+    LLM_TIMEOUT : float = 30.0
+    
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
     )

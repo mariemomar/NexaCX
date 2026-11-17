@@ -38,9 +38,11 @@ class CohereProvider(LLMInterface):
             )
 
             # Extract token usage safely if returned by client SDK
-            token_info = getattr(response, "meta", {}).get("billed_units", {})
-            prompt_toks = token_info.get("input_tokens", 0)
-            completion_toks = token_info.get("output_tokens", 0)
+            meta = getattr(response, "meta", None)
+            billed_units = getattr(meta, "billed_units", None)
+
+            prompt_toks = getattr(billed_units, "input_tokens", 0) or 0
+            completion_toks = getattr(billed_units, "output_tokens", 0) or 0
 
             return LLMResponse(
                 content=response.text,
