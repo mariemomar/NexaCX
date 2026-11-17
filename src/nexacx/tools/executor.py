@@ -1,0 +1,38 @@
+from src.nexacx.tools.order_tools import get_order_tool, GetOrderInput
+
+from typing import Optional
+from uuid import UUID
+from sqlalchemy.ext.asyncio import AsyncSession
+import json
+
+async def execute_tool_call(
+        tool_name : str , 
+        raw_arguments: str,
+        tenant_id : UUID,
+        customer_id :Optional[UUID],
+        db:AsyncSession
+):
+    try:
+        args = json.loads(raw_arguments)
+    except json.JSONDecodeError:
+        return json.dumps({"error" : "Invalid json arguments provided for tool call "})
+
+    if tool_name == "get_order":
+        if not customer_id:
+            return json.dumps({"error": "Authentication required. Customer must be verified via OTP to access order details."})
+        try:
+            validated_input = GetOrderInput(**args)
+        except Exception as e:
+            return json.dumps({"error": f"Validation error: {str(e)}"})
+
+        # 2. Execute business logic with TRUSTED context injection
+        result = await get_order_tool(
+            order_id=validated_input.order_id,
+            customer_id=customer_id,   # Injected from session/auth, NOT LLM
+            tenant_id=tenant_id,       # Injected from session/auth, NOT LLM
+            db=db
+        )
+        return json.dumps(result)
+
+    else:
+        return json.dumps({"error": f"Unknown tool: {tool_name}"})
