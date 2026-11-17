@@ -22,3 +22,4 @@ class RefreshTokenRequest(BaseModel):
 class UserResponse(BaseModel):
     email: str
     tenant_name: str
+    widget_key : str

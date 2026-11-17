@@ -14,15 +14,21 @@ class Tenant(Base):
     name = Column(String(255), unique=True, index=True, nullable=False)
     status = Column(String(50), index=True, nullable=False)
 
+    # --- Added Widget Key ---
+    widget_key = Column(
+        String, 
+        unique=True, 
+        index=True, 
+        nullable=False, 
+        default=lambda: f"wk_{uuid.uuid4().hex}"
+    )
+
     # Relationship to User model
     users = relationship("User", back_populates="tenant")
-
     # Relationship to Customer model
     customers = relationship("Customer", back_populates="tenant")
-
     orders = relationship("Order" , back_populates="tenant")
     invoices = relationship("Invoice" , back_populates="tenant")
-
     payment_transactions = relationship("PaymentTransaction" , back_populates="tenant" , cascade="all, delete-orphan")
     refunds = relationship("Refund" , back_populates="tenant" ,cascade="all, delete-orphan")
 
