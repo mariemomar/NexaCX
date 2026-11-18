@@ -79,7 +79,7 @@ async def create_customer(
         name=body.name,
         email=body.email,
         phone=body.phone,
-        company=body.company
+        company=current_user.tenant.name
     )
     
     db.add(new_customer)

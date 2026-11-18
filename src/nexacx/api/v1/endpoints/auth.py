@@ -197,7 +197,8 @@ async def get_current_user_info(current_user: User = Depends(get_current_user)):
     return UserResponse(
         email=current_user.email,
         tenant_name=current_user.tenant.name if current_user.tenant else None,
-        widget_key=current_user.tenant.widget_key 
+        widget_key=current_user.tenant.widget_key ,
+        tenant_id=current_user.tenant.id 
     )
 
 

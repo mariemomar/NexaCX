@@ -23,3 +23,4 @@ class UserResponse(BaseModel):
     email: str
     tenant_name: str
     widget_key : str
+    tenant_id : uuid.UUID
