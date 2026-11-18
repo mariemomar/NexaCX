@@ -1,21 +1,26 @@
 from src.nexacx.tools.order_tools import get_order_tool, GetOrderInput
 
-from typing import Optional
+from typing import Any, Dict, Optional, Union
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 import json
 
 async def execute_tool_call(
         tool_name : str , 
-        raw_arguments: str,
+        raw_arguments: Union[str, Dict[str, Any]],
         tenant_id : UUID,
         customer_id :Optional[UUID],
         db:AsyncSession
 ):
-    try:
-        args = json.loads(raw_arguments)
-    except json.JSONDecodeError:
-        return json.dumps({"error" : "Invalid json arguments provided for tool call "})
+    if isinstance(raw_arguments, str):
+        try:
+            args = json.loads(raw_arguments)
+        except json.JSONDecodeError:
+            return json.dumps({"error" : "Invalid json arguments provided for tool call "})
+    elif isinstance(raw_arguments, dict):
+        args = raw_arguments
+    else:
+        return json.dumps({"error" : "Invalid arguments provided for tool call"})
 
     if tool_name == "get_order":
         if not customer_id:

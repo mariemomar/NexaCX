@@ -28,14 +28,26 @@ class CohereProvider(LLMInterface):
             role = "USER" if msg["role"] == "user" else "CHATBOT"
             chat_history.append({"role": role, "message": msg["content"]})
 
+        chat_kwargs = {
+            "model" : self.model_name,
+            "message" : message_str,
+            "chat_history" : chat_history if chat_history else None,
+            "preamble" : system_prompt,
+            "temperature" : temperature,
+        }
+        if tools:
+            chat_kwargs["tools"] = self._convert_tools(tools)
+
+
         try :
-            response = await self.client.chat(
-                model=self.model_name,
-                message=message_str,
-                chat_history=chat_history if chat_history else None,
-                preamble=system_prompt,
-                temperature=temperature
-            )
+            response = await self.client.chat(**chat_kwargs)
+            print("========== COHERE DEBUG ==========")
+            print("Model:", self.model_name)
+            print("Response text:", response.text)
+            print("Tool calls:", response.tool_calls)
+            print("Finish reason:", response.finish_reason)
+            print("Chat history:", response.chat_history)
+            print("==================================")
 
             # Extract token usage safely if returned by client SDK
             meta = getattr(response, "meta", None)
@@ -44,9 +56,21 @@ class CohereProvider(LLMInterface):
             prompt_toks = getattr(billed_units, "input_tokens", 0) or 0
             completion_toks = getattr(billed_units, "output_tokens", 0) or 0
 
+            raw_tool_calls = getattr(response, "tool_calls", None) or []
+
+            normalized_tool_calls = []
+
+            for index, call in enumerate(raw_tool_calls):
+                normalized_tool_calls.append({
+                    "id": f"cohere_{index}",
+                    "name": call.name,
+                    "arguments": call.parameters
+                })
+            print("tool name from cohere provider--->" , normalized_tool_calls)
+
             return LLMResponse(
-                content=response.text,
-                tool_calls=None, # Map Cohere tools if needed
+                content=response.text or "",
+                tool_calls=normalized_tool_calls or None,
                 prompt_tokens=prompt_toks,
                 completion_tokens=completion_toks,
                 total_tokens=prompt_toks + completion_toks,
@@ -55,4 +79,39 @@ class CohereProvider(LLMInterface):
         except Exception as e:
             raise RuntimeError(f"Cohere Provider Error: {str(e)}")
 
-        
+    def _convert_tools(self, tools):
+        cohere_tools = []
+
+        for tool in tools:
+            function = tool["function"]
+
+            properties = function["parameters"].get("properties", {})
+            required_fields = function["parameters"].get("required", [])
+
+            parameter_definitions = {}
+
+            for param_name, param_info in properties.items():
+                json_type = param_info.get("type", "string")
+
+                type_mapping = {
+                    "string": "str",
+                    "integer": "int",
+                    "number": "float",
+                    "boolean": "bool"
+                }
+
+                parameter_definitions[param_name] = {
+                    "type": type_mapping.get(json_type, "str"),
+                    "description": param_info.get("description", ""),
+                    "required": param_name in required_fields
+                }
+
+            cohere_tools.append({
+                "name": function["name"],
+                "description": function.get("description", ""),
+                "parameter_definitions": parameter_definitions
+            })
+
+        return cohere_tools
+
+            

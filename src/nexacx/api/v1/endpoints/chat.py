@@ -25,7 +25,6 @@ async def public_chat_endpoint(
     # 1. Always resolve the tenant workspace from the widget_key
     tenant = await get_tenant_by_widget_key(payload.widget_key, db)
     tenant_id = tenant.id
-    print("tenant_id ====>" , tenant_id)
 
     # 2. Optionally extract customer_id if a valid token is provided
     customer_id = None
@@ -36,11 +35,10 @@ async def public_chat_endpoint(
             session_data = decode_chat_session_token(token.strip())
 
             if session_data:
-                print("Decoded session:", session_data)
+                # print("Decoded session:", session_data)
 
                 if session_data["tenant_id"] == str(tenant_id):
                     customer_id = session_data["customer_id"]
-                    print("customer id ----> " , customer_id)
                 else:
                     print("Tenant ID mismatch!")
 
@@ -50,12 +48,14 @@ async def public_chat_endpoint(
     # 4. Craft system prompt informing the model of authentication status
     auth_status = "AUTHENTICATED" if customer_id else "ANONYMOUS"
     system_prompt = (
-        f"You are a helpful customer support assistant for {tenant.name} tenant. "
+        f"You are a helpful customer support assistant for {tenant.name}. "
         f"The current user session status is: {auth_status}. "
-        "You can answer general questions (like business hours, policies) freely. "
-        "If the user asks about private account details (such as specific orders or refunds) "
-        "and they are ANONYMOUS, politely inform them that you need to verify their email address first "
-        "and guide them to trigger the email OTP verification."
+        "\n\nRULES FOR TOOLS:"
+        "- You have access to specialized tools (like getting order status or processing refunds). "
+        "- When an AUTHENTICATED user asks about their orders or order history without naming a specific order, call `get_order` with no arguments to retrieve their three most recent orders. "
+        "- When they ask about a specific order and provide its order ID, call `get_order` with that order_id. Never ask them for an order ID just to retrieve recent orders. "
+        "- NEVER tell an authenticated user to check a website dashboard or mobile app for their order history if a tool is available; always invoke the tool to fetch real data from the database. "
+        "- If the user is ANONYMOUS and asks for private data, politely ask for their email to send a verification code."
     )
 
     messages = [{"role": "user", "content": payload.message}]
@@ -103,6 +103,6 @@ async def public_chat_endpoint(
             messages=messages,
             system_prompt=system_prompt
         )
-        return {"response": final_response.content}
+        return {"response of tool call": final_response.content}
 
     return {"response": response.content}
