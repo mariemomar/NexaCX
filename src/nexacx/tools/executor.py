@@ -1,5 +1,6 @@
 from src.nexacx.tools.order_tools import get_order_tool, GetOrderInput
 from src.nexacx.tools.payment_tools import GetPaymentInput , execute_check_payment_status
+from src.nexacx.tools.invoice_tools import GetInvoiceInput , execute_get_invoice
 
 from typing import Any, Dict, Optional, Union
 from uuid import UUID
@@ -57,7 +58,23 @@ async def execute_tool_call(
                 db=db
             )
             return json.dumps(result)
-    
+
+    if tool_name == "get_invoice":
+        if not customer_id:
+            return json.dumps({"error": "Authentication required. Customer must be verified via OTP to access order details."})
+        try:
+            validated_input = GetInvoiceInput(**args)
+        except Exception as e:
+            return json.dumps({"error": f"Validation error: {str(e)}"})
+
+        # 2. Execute business logic with TRUSTED context injection
+        result = await execute_get_invoice(
+            invoice_id=validated_input.invoice_id,
+            customer_id=customer_id,   # Injected from session/auth, NOT LLM
+            tenant_id=tenant_id,       # Injected from session/auth, NOT LLM
+            db=db
+        )
+        return json.dumps(result)
 
     else:
         return json.dumps({"error": f"Unknown tool: {tool_name}"})

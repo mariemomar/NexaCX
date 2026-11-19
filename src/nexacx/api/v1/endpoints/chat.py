@@ -74,7 +74,7 @@ async def public_chat_endpoint(
         raw_args = tool_call["arguments"]
 
         # Enforce authentication check at the executor level for private tools
-        if not customer_id and tool_name in ["get_order", "check_payment_status"]:
+        if not customer_id and tool_name in ["get_order", "check_payment_status" , "get_invoice"]:
             return {
                 "response": "To look up your personal orders or handle refunds, I need to verify your identity first. Please provide your email address so I can send you a secure verification code."
             }
