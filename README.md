@@ -1,4 +1,50 @@
-# NexaCX
+# NexaCX Billing & Refund Assistant
+
+A multi-tenant customer support backend built with **FastAPI**, **Async SQLAlchemy** and **PyJWT**. It handles invoice and payment lookups, OTP-gated account access, and human-approved refund requests.
+
+---
+
+## Architecture & Domain Model
+
+* **Multi-Tenant Isolation:** Every database lookup and write is scoped by `tenant_id` and `customer_id` derived from verified JWT claims on the backend—never from LLM-supplied IDs or request bodies.
+* **Invoice-First Payment Lookups:** `Payment` records link to `Invoice` via `invoice_id`, and `Invoice` owns `customer_id` and `tenant_id`. Payment status checks resolve through `Invoice` rather than `Order`.
+* **Human-in-the-Loop Refunds:** The assistant cannot issue direct refunds. Instead, `request_refund` creates a `RefundRequest` in `pending_approval` status for review and decision (`approved` / `rejected`) by authorized billing staff holding `writing:billing`.
+* **Async SQLAlchemy Safety:** Relationships use `lazy="raise"` and explicit eager loading (`selectinload`) to avoid accidental synchronous lazy loads in `AsyncSession`.
+
+---
+
+## Implemented Tools & Endpoints
+
+### LLM Tool Calling 
+* `check_payment_status(invoice_id?, payment_id?)`: Looks up payment status via `Payment -> Invoice` ownership checks, falls back to the customer's latest invoice/payment when IDs are omitted, and distinguishes unpaid invoices with no payment attempt yet.
+* `get_invoice(invoice_id?)`: Retrieves invoice details scoped to `(tenant_id, customer_id)`, defaulting to the customer's most recent invoice.
+* `request_refund(reason, invoice_id?, order_id?)`: Validates non-empty reason and UUIDs, resolves or verifies target records, enforces paid invoice eligibility (`paid`, `settled`, `completed`), prevents duplicate `pending_approval` requests, and queues a `RefundRequest`.
+* `get_refund_status(refund_id?, invoice_id?, order_id?)`: Checks refund request status, amount, currency, reason, and reviewer notes/timestamps, defaulting to the latest request.
+
+### Agent Review Router (`/api/v1/agent/refund-requests`)
+* `GET /api/v1/agent/refund-requests`: Lists refund requests for the agent's `tenant_id` with optional `status`, `customer_id`, and `invoice_id` filters plus pagination.
+* `GET /api/v1/agent/refund-requests/{request_id}`: Fetches detailed request state with eager-loaded `invoice` and `customer` relations.
+* `POST /api/v1/agent/refund-requests/{request_id}/decision`: Approves or rejects a `pending_approval` request using row locking (`with_for_update()`), enforcing `writing:billing`, and recording `reviewed_by_id`, `reviewer_note`, and `reviewed_at`.
+
+---
+
+## Project Structure
+
+```text
+src/nexacx/
+├── db/
+│   ├── models.py          # RefundRequest, Invoice, Payment, Order, Customer, Tenant
+│   └── session.py         # AsyncEngine, async_sessionmaker, get_db dependency
+├── tools/
+│   ├── schemas.py         # Cohere V2 tool definitions & Pydantic input models
+│   ├── billing_tools.py   # execute_check_payment_status, execute_get_invoice
+│   ├── refund_tools.py    # execute_request_refund, execute_get_refund_status
+│   └── dispatcher.py      # Auth/OTP gate & tool execution router (run_tool_call)
+└── routers/
+    ├── chat.py            # Customer chat widget endpoint (message + widget_key + JWT)
+    └── agent_refunds.py   # Staff queue & writing:billing approval endpoints
+
+```
 
 ## running the app 
 ```bash
