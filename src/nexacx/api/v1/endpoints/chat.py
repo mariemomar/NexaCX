@@ -39,6 +39,7 @@ async def public_chat_endpoint(
 
                 if session_data["tenant_id"] == str(tenant_id):
                     customer_id = session_data["customer_id"]
+                    # print("customer_id is : ------> " , customer_id)
                 else:
                     print("Tenant ID mismatch!")
 
@@ -74,7 +75,7 @@ async def public_chat_endpoint(
         raw_args = tool_call["arguments"]
 
         # Enforce authentication check at the executor level for private tools
-        if not customer_id and tool_name in ["get_order", "check_payment_status" , "get_invoice"]:
+        if not customer_id and tool_name in ["get_order", "check_payment_status" , "get_invoice" , "request_refund" , "get_refund_status"]:
             return {
                 "response": "To look up your personal orders or handle refunds, I need to verify your identity first. Please provide your email address so I can send you a secure verification code."
             }
