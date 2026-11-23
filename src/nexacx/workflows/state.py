@@ -35,6 +35,10 @@ class GraphState(TypedDict):
     customer_id : str | None
     is_authenticated : bool
 
+    intent: IntentType | None
+    active_workflow: WorkflowType
+    awaiting_slot: AwaitingSlotType
+
     # entities for billing and refund
     invoice_id : str | None
     order_id : str | None
