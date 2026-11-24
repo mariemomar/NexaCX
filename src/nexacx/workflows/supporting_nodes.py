@@ -3,7 +3,7 @@ from typing import Any
 
 from src.nexacx.workflows.state import GraphState
 
-async def auth_workflow_node(state: GraphState) -> dict[str, Any]:
+async def auth_node(state: GraphState) -> dict[str, Any]:
     if state.get("is_authenticated"):
         msg = "Your account is already verified. How can I help with your billing or refund?"
         return {

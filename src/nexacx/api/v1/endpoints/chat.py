@@ -35,11 +35,9 @@ async def public_chat_endpoint(
             session_data = decode_chat_session_token(token.strip())
 
             if session_data:
-                # print("Decoded session:", session_data)
 
                 if session_data["tenant_id"] == str(tenant_id):
                     customer_id = session_data["customer_id"]
-                    # print("customer_id is : ------> " , customer_id)
                 else:
                     print("Tenant ID mismatch!")
 
