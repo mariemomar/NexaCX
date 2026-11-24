@@ -8,6 +8,9 @@ from src.nexacx.db.models import User , Role
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from src.nexacx.api.v1.router import api_router
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+
+CHECKPOINT_DB_URI = settings.DATABASE_URL
 
 
 async def seed_initial_roles():
@@ -26,22 +29,30 @@ async def seed_initial_roles():
                     print(f"seeded role: {role_name}")
             await session.commit()
 
+def _to_psycopg_uri(uri: str) -> str:
+    # Convert SQLAlchemy async URI if needed
+    if uri.startswith("postgresql+asyncpg://"):
+        return "postgresql://" + uri.removeprefix("postgresql+asyncpg://")
+    return uri
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # --- Startup Actions ---
     print("Initializing database connections and agent resources...")
     async with engine.begin() as conn:
-        # Create tables if they don't exist
-        if conn:
-            print("Creating database tables...")
         await conn.run_sync(Base.metadata.create_all)
         table_names = list(Base.metadata.tables.keys())
-        print(f" Successfully created/verified tables: {table_names}")
+        print(f"Successfully created/verified tables: {table_names}")
         await seed_initial_roles()
 
+    checkpoint_uri = _to_psycopg_uri(CHECKPOINT_DB_URI)
+    async with AsyncPostgresSaver.from_conn_string(checkpoint_uri) as checkpointer:
+        await checkpointer.setup()
+        app.state.checkpointer = checkpointer
+
+        yield
+
     
-    yield
     # --- Shutdown Actions ---
     print("Cleaning up resources...")
     await engine.dispose()  
