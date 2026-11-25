@@ -3,6 +3,7 @@ from typing import Any
 from src.nexacx.workflows.intent import IntentClassificationResult
 from src.nexacx.llm.factory import LLMFactory
 from src.nexacx.config import settings
+import re
 
 class StructuredIntentClassifier:
     """
@@ -37,16 +38,50 @@ class StructuredIntentClassifier:
             temperature=0,
         )
 
-        raw_content = self._extract_text(response)
-        data = json.loads(raw_content)
+        raw_text = self._extract_raw_text(response)
+        json_str = self._strip_json_fences(raw_text)
+        print("parsed json string from classifier:", json_str)
+        data = json.loads(json_str)
+        print("json data from classifier")
         return IntentClassificationResult.model_validate(data)
 
     @staticmethod
-    def _extract_text(response: Any) -> str:
-        # Handle common SDK response shapes safely
+    def _extract_raw_text(response: Any) -> str:
+    # 1. LangChain AIMessage / message-like object with `.content`
+        if hasattr(response, "content") and isinstance(response.content, str):
+            return response.content
+
+        # 2. Cohere v2 chat response with `.message.content` list
         if hasattr(response, "message") and hasattr(response.message, "content"):
-            first = response.message.content[0]
-            return getattr(first, "text", str(first))
-        if hasattr(response, "choices"):
-            return response.choices[0].message.content or "{}"
+            content = response.message.content
+            if isinstance(content, str):
+                return content
+            if isinstance(content, list) and content:
+                first = content[0]
+                if hasattr(first, "text"):
+                    return first.text
+                if isinstance(first, dict) and "text" in first:
+                    return first["text"]
+
+        # 3. OpenAI / Groq-style `.choices[0].message.content`
+        if hasattr(response, "choices") and response.choices:
+            msg = getattr(response.choices[0], "message", None)
+            if msg and getattr(msg, "content", None):
+                return msg.content
+
+        # 4. Dict response fallback
+        if isinstance(response, dict):
+            if isinstance(response.get("content"), str):
+                return response["content"]
+            if isinstance(response.get("text"), str):
+                return response["text"]
+
         return str(response)
+
+    @staticmethod
+    def _strip_json_fences(text: str) -> str:
+        cleaned = text.strip()
+        # Remove ```json ... ``` or ``` ... ``` fences if present
+        cleaned = re.sub(r"^```(?:json)?\s*\n?", "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\n?```\s*$", "", cleaned)
+        return cleaned.strip()

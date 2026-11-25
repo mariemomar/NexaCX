@@ -61,6 +61,7 @@ async def public_chat_endpoint(
 
     # 6. Return the assistant reply + thread/session ID for the next turn
     return {
+        "user_message" : payload.message,
         "session_id": thread_id,
         "reply": final_state.get("assistant_response") or "",
         "intent": final_state.get("intent"),

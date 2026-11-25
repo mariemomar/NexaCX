@@ -41,7 +41,7 @@ def decode_chat_session_token(token: str) -> Optional[Dict[str, Any]]:
             print("JWT: Missing customer_id or tenant_id")
             return None
 
-        print("JWT successfully decoded!")
+        # print("JWT successfully decoded!")
 
         return {
             "customer_id": customer_id,

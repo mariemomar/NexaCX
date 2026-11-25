@@ -41,13 +41,13 @@ class CohereProvider(LLMInterface):
 
         try :
             response = await self.client.chat(**chat_kwargs)
-            print("========== COHERE DEBUG ==========")
-            print("Model:", self.model_name)
-            print("Response text:", response.text)
-            print("Tool calls:", response.tool_calls)
-            print("Finish reason:", response.finish_reason)
-            print("Chat history:", response.chat_history)
-            print("==================================")
+            # print("========== COHERE DEBUG ==========")
+            # print("Model:", self.model_name)
+            # print("Response text:", response.text)
+            # print("Tool calls:", response.tool_calls)
+            # print("Finish reason:", response.finish_reason)
+            # print("Chat history:", response.chat_history)
+            # print("==================================")
 
             # Extract token usage safely if returned by client SDK
             meta = getattr(response, "meta", None)
