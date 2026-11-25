@@ -1,8 +1,7 @@
-from pydantic import BaseModel , Field
+from pydantic import BaseModel , Field , ConfigDict
 import uuid 
 from typing import Optional
 from datetime import datetime
-
 
 class RefundCreate(BaseModel):
     payment_transaction_id : uuid.UUID
@@ -24,3 +23,27 @@ class RefundResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+
+
+class RefundRequestItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    tenant_id: uuid.UUID
+    customer_id: Optional[uuid.UUID] = None
+    invoice_id: Optional[uuid.UUID] = None
+    order_id: Optional[uuid.UUID] = None
+    status: str
+    amount: Optional[float] = None
+    currency: Optional[str] = None
+    reason: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class RefundRequestListResponse(BaseModel):
+    items: list[RefundRequestItem]
+    total: int
+    limit: int
+    offset: int
