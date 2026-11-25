@@ -116,9 +116,7 @@ async def classify_intent_node(
         fallback_order_id = uuids_found[0]
 
     if structured_classifier is not None:
-        print("classifier from intent file ")
         try:
-            print("try statement")
             prompt = (
                 "Classify the customer's support intent into one of: "
                 "get_invoice, check_payment_status, request_refund, get_refund_status, "
@@ -128,7 +126,7 @@ async def classify_intent_node(
                 f"Current workflow: {active_workflow}\n"
                 f"Customer message: {user_text}"
             )
-            print("after prompt")
+
             result: IntentClassificationResult = await structured_classifier.ainvoke(prompt)
             print("results of intent classifier in intent file is : " , result)
             resolved_workflow = result.active_workflow or INTENT_TO_WORKFLOW.get(result.intent)

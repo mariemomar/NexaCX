@@ -16,7 +16,7 @@ def _format_billing_response(intent: str, result: dict[str, Any]) -> tuple[str, 
         inv = result.get("invoice") or result
         return (
             f"Invoice **`{inv.get('invoice_id') or inv.get('id')}`** has status "
-            f"**{inv.get('status')}** for **{inv.get('amount')} {inv.get('currency') or ''}**.".strip(),
+            f"**{inv.get('status')}** for amount = **{inv.get('amount')} {inv.get('currency') or ''}**.".strip(),
             None,
             None,
         )
