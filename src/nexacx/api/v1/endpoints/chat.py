@@ -26,6 +26,7 @@ async def public_chat_endpoint(
 
     # 2. Optionally extract customer_id if a valid token is provided
     customer_id = None
+    thread_id  = str(uuid4())
     if authorization:
         scheme, _, token = authorization.partition(" ")
 
@@ -39,6 +40,9 @@ async def public_chat_endpoint(
                 else:
                     print("Tenant ID mismatch!")
 
+                if session_data.get("session_id"):
+                    thread_id = str(session_data["session_id"])
+
     classifier = StructuredIntentClassifier()
     checkpointer = getattr(request.app.state , "checkpointer" , None)
     graph = build_nexacx_graph(
@@ -48,7 +52,6 @@ async def public_chat_endpoint(
     )
 
     # 5. Invoke the graph using a session/thread ID
-    thread_id = getattr(payload, "session_id", None) or str(uuid4())
     final_state = await graph.ainvoke(
         {
             "messages": [{"role": "user", "content": payload.message}],

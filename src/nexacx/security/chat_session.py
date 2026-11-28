@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
 import jwt
 from passlib.context import CryptContext
-
+from uuid import uuid4
 from src.nexacx.config import settings
 
 
@@ -22,6 +22,7 @@ def create_chat_session_jwt(customer_id: str, tenant_id: str) -> str:
         "sub": str(customer_id),
         "customer_id": str(customer_id),
         "tenant_id": str(tenant_id),
+        "session_id": str(uuid4()),
         "exp": expire
     }
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
@@ -36,6 +37,7 @@ def decode_chat_session_token(token: str) -> Optional[Dict[str, Any]]:
 
         customer_id = payload.get("customer_id")
         tenant_id = payload.get("tenant_id")
+        session_id = payload.get("session_id")
 
         if not customer_id or not tenant_id:
             print("JWT: Missing customer_id or tenant_id")
@@ -45,7 +47,8 @@ def decode_chat_session_token(token: str) -> Optional[Dict[str, Any]]:
 
         return {
             "customer_id": customer_id,
-            "tenant_id": tenant_id
+            "tenant_id": tenant_id,
+            "session_id" : session_id
         }
 
     except jwt.ExpiredSignatureError:
