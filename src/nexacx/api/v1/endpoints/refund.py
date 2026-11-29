@@ -1,4 +1,4 @@
-from src.nexacx.schemas import RefundResponse , RefundCreate
+from src.nexacx.schemas import RefundResponse , RefundCreate,RefundDecisionResponse, RefundDecisionRequest
 from src.nexacx.db.models import User, PaymentTransaction , Invoice , Refund
 from src.nexacx.db.session import get_db 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,9 +8,12 @@ from src.nexacx.db.models import RefundRequest
 from fastapi import APIRouter , status , Depends , HTTPException, Query
 from typing import Optional
 from uuid import UUID
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, and_, select
 from sqlalchemy.future import select
 import uuid
+from uuid import UUID
+from datetime import datetime, timezone
+
 
 
 refund_router = APIRouter(prefix="/refund" , tags=["Refund Management"])
@@ -153,3 +156,148 @@ async def list_refund_requests(
         "limit": limit,
         "data": RefundRequests
     }
+
+
+
+
+
+# async def _transition_refund_status(
+#     *,
+#     db: AsyncSession,
+#     refund_id: UUID,
+#     tenant_id: UUID,
+#     target_status: str,
+#     decision: RefundDecisionRequest,
+# ) -> RefundRequest:
+#     # Scope strictly by both refund_id and tenant_id
+#     stmt = select(RefundRequest).where(
+#         and_(
+#             RefundRequest.id == refund_id,
+#             RefundRequest.tenant_id == tenant_id,
+#         )
+#     )
+#     refund = (await db.execute(stmt)).scalar_one_or_none()
+
+#     if refund is None:
+#         raise HTTPException(
+#             status_code=status.HTTP_404_NOT_FOUND,
+#             detail="Refund request not found for this tenant.",
+#         )
+
+#     if refund.status != "pending_approval":
+#         raise HTTPException(
+#             status_code=status.HTTP_409_CONFLICT,
+#             detail=f"Cannot transition refund from '{refund.status}' to '{target_status}'.",
+#         )
+
+#     refund.status = target_status
+#     if hasattr(refund, "updated_at"):
+#         refund.updated_at = datetime.now(timezone.utc)
+#     if decision.reviewer_id and hasattr(refund, "reviewed_by"):
+#         refund.reviewed_by = decision.reviewer_id
+#     if decision.note and hasattr(refund, "review_note"):
+#         refund.review_note = decision.note
+
+#     await db.commit()
+#     await db.refresh(refund)
+#     return refund
+
+async def update_refund_status_in_db(
+    *,
+    db: AsyncSession,
+    refund_id: UUID,
+    tenant_id: UUID,
+    new_status: str,
+    reviewer_id: UUID | None = None,
+    review_note: str | None = None,
+) -> RefundRequest:
+    if new_status not in {"approved", "rejected"}:
+        raise ValueError(f"Unsupported target status: {new_status}")
+
+    stmt = select(RefundRequest).where(
+        and_(
+            RefundRequest.id == refund_id,
+            RefundRequest.tenant_id == tenant_id,
+        )
+    )
+    refund = (await db.execute(stmt)).scalar_one_or_none()
+
+    if refund is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Refund request not found for this tenant.",
+        )
+
+    if refund.status != "pending_approval":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot change refund status from '{refund.status}' to '{new_status}'.",
+        )
+
+    refund.status = new_status
+
+    if hasattr(refund, "updated_at"):
+        refund.updated_at = datetime.now(timezone.utc)
+    if new_status == "approved" and hasattr(refund, "approved_at"):
+        refund.approved_at = datetime.now(timezone.utc)
+    if new_status == "rejected" and hasattr(refund, "rejected_at"):
+        refund.rejected_at = datetime.now(timezone.utc)
+    if reviewer_id is not None and hasattr(refund, "reviewed_by"):
+        refund.reviewed_by = reviewer_id
+    if review_note is not None and hasattr(refund, "review_note"):
+        refund.review_note = review_note
+
+    try:
+        await db.commit()
+    except Exception as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to persist refund status update.",
+        ) from exc
+
+    await db.refresh(refund)
+    return refund
+
+@refund_router.post(
+    "/approve",
+    response_model=RefundDecisionResponse,
+    status_code=status.HTTP_200_OK,    
+)
+async def approve_refund_request(
+    payload: RefundDecisionRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("billing:write")),
+):
+    refund = await update_refund_status_in_db(
+        db=db,
+        refund_id=payload.refund_request_id,
+        tenant_id=current_user.tenant_id,
+        new_status="approved",
+        reviewer_id=getattr(payload, "reviewer_id", None) or current_user.id,
+        review_note=getattr(payload, "note", None),
+    )
+    # Trigger external payment/refund gateway call here if your billing flow requires it
+    return RefundDecisionResponse.model_validate(refund)
+
+
+@refund_router.post(
+    "/reject",
+    response_model=RefundDecisionResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def reject_refund_request(
+
+    payload: RefundDecisionRequest,
+    current_user: User = Depends(require_permission("billing:write")),
+    db: AsyncSession = Depends(get_db),
+):
+    refund = await update_refund_status_in_db(
+        db=db,
+        refund_id=payload.refund_request_id,
+        tenant_id=current_user.tenant_id,
+        new_status="rejected",
+        reviewer_id=getattr(payload, "reviewer_id", None) or current_user.id,
+        review_note=getattr(payload, "note", None),
+    )
+    return RefundDecisionResponse.model_validate(refund)
