@@ -2,7 +2,9 @@ import uuid
 
 from sqlalchemy import Column, String
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import Mapped, relationship
+
+from src.nexacx.db.models.knowledge import KnowledgeDocument
 
 from .base import Base
 
@@ -31,4 +33,11 @@ class Tenant(Base):
     invoices = relationship("Invoice" , back_populates="tenant")
     payment_transactions = relationship("PaymentTransaction" , back_populates="tenant" , cascade="all, delete-orphan")
     refunds = relationship("Refund" , back_populates="tenant" ,cascade="all, delete-orphan")
+
+    knowledge_documents: Mapped[list["KnowledgeDocument"]] = relationship(
+    "KnowledgeDocument",
+    back_populates="tenant",
+    cascade="all, delete-orphan",
+    passive_deletes=True,
+)
 
