@@ -12,8 +12,7 @@ class Settings(BaseSettings):
 
     # Database & Vector Stores
     DATABASE_URL: str
-    QDRANT_HOST: str = "localhost"
-    QDRANT_PORT: int = 6333
+    QDRANT_URL : str = "http://localhost:6333"
 
     # LLM & Agent Providers
     OPENAI_API_KEY: str
@@ -36,6 +35,10 @@ class Settings(BaseSettings):
 
     LLM_TEMPERATURE : float = 0.7
     LLM_TIMEOUT : float = 30.0
+
+    EMBED_MODEL : str =  "embed-english-v3.0"
+    EMBED_DIM : int = 1024
+    RERANK_MODEL: str = "rerank-v3.5"
     
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore"

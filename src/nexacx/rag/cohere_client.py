@@ -1,0 +1,55 @@
+import os
+from typing import Sequence
+import cohere
+from src.nexacx.config import settings
+
+
+class CohereRAGClient:
+    EMBED_MODEL = settings.EMBED_MODEL
+    EMBED_DIM = settings.EMBED_DIM
+    RERANK_MODEL = settings.RERANK_MODEL
+
+    def __init__(self, api_key: str | None = None) -> None:
+        key = api_key or os.getenv("COHERE_API_KEY")
+        if not key:
+            raise ValueError("COHERE_API_KEY is not set.")
+        self._client = cohere.AsyncClientV2(api_key=key)
+
+    async def embed_documents(self, texts: Sequence[str], batch_size: int = 96) -> list[list[float]]:
+        vectors: list[list[float]] = []
+        for start in range(0, len(texts), batch_size):
+            batch = list(texts[start : start + batch_size])
+            res = await self._client.embed(
+                model=self.EMBED_MODEL,
+                texts=batch,
+                input_type="search_document",
+                embedding_types=["float"],
+            )
+            vectors.extend(res.embeddings.float_)
+        return vectors
+
+    async def embed_query(self, query: str) -> list[float]:
+        res = await self._client.embed(
+            model=self.EMBED_MODEL,
+            texts=[query],
+            input_type="search_query",
+            embedding_types=["float"],
+        )
+        return res.embeddings.float_[0]
+
+    async def rerank(
+        self,
+        query: str,
+        documents: Sequence[str],
+        top_n: int = 5,
+    ) -> list[tuple[int, float]]:
+        """Returns list of (original_index, relevance_score) sorted by relevance."""
+        if not documents:
+            return []
+        res = await self._client.rerank(
+            model=self.RERANK_MODEL,
+            query=query,
+            documents=list(documents),
+            top_n=min(top_n, len(documents)),
+        )
+        return [(item.index, float(item.relevance_score)) for item in res.results]
