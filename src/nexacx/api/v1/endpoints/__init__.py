@@ -7,3 +7,4 @@ from .payment import payment_router
 from .refund import refund_router
 from .chat import chat_router
 from .otp import otp_router
+from .knowledge import knowledge_router

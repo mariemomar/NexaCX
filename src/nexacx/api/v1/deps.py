@@ -1,6 +1,12 @@
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, status, FastAPI, Request
+import os
+from contextlib import asynccontextmanager
+
+
 from src.nexacx.db.models import User
-from src.nexacx.api.v1.endpoints.auth import get_current_user  # or wherever your existing auth dependency lives
+from src.nexacx.api.v1.endpoints.auth import get_current_user  
+from src.nexacx.rag.qdrant_store import QdrantKnowledgeStore
+
 
 def require_permission(required_permission: str):
     """
@@ -23,3 +29,12 @@ def require_permission(required_permission: str):
         return current_user
         
     return permission_dependency
+
+
+
+
+def get_qdrant_store(request: Request) -> QdrantKnowledgeStore:
+    store: QdrantKnowledgeStore | None = getattr(request.app.state, "qdrant_store", None)
+    if store is None:
+        raise RuntimeError("QdrantKnowledgeStore is not initialized on app.state.")
+    return store

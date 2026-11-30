@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
+import os
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from src.nexacx.rag.qdrant_store import QdrantKnowledgeStore
 from src.nexacx.config import settings
 from src.nexacx.db.session import get_db, engine, AsyncSessionLocal 
 from src.nexacx.db.models.base import Base
@@ -44,6 +46,15 @@ async def lifespan(app: FastAPI):
         table_names = list(Base.metadata.tables.keys())
         print(f"Successfully created/verified tables: {table_names}")
         await seed_initial_roles()
+
+    qdrant_store = QdrantKnowledgeStore(
+        url=os.getenv("QDRANT_URL", "http://localhost:6333"),
+        api_key=os.getenv("QDRANT_API_KEY"),
+        collection_name=os.getenv("QDRANT_COLLECTION", "nexacx_knowledge_base"),
+        dense_dim=1024,
+    )
+    await qdrant_store.ensure_collection()
+    app.state.qdrant_store = qdrant_store
 
     checkpoint_uri = _to_psycopg_uri(CHECKPOINT_DB_URI)
     async with AsyncPostgresSaver.from_conn_string(checkpoint_uri) as checkpointer:
