@@ -55,6 +55,8 @@ async def seed_permissions_and_roles():
         {"name":"orders:write" , "description": "Can create or update order"},
         {"name":"billing:write" , "description": "Can create a billing"},
         {"name":"billing:read" , "description": "Can view billing details"},
+        {"name":"knowledge:read" , "description": "Can view documents details"},
+        {"name":"knowledge:write" , "description": "Can upload or update documents"},
 
         ]
 
@@ -80,8 +82,8 @@ async def seed_permissions_and_roles():
 
             # 2. Ensure Roles Exist (Manager, Agent)
             roles_config = {
-                "Manager": ["team:invite", "team:remove" , "customers:read" , "customers:write" , "orders:read" , "orders:write" , "billing:read","billing:write"],
-                "Agent": ["customers:read" , "customers:write" , "orders:read" , "orders:write" ,"billing:read","billing:write"]
+                "Manager": ["team:invite", "team:remove" , "customers:read" , "customers:write" , "orders:read" , "orders:write" , "billing:read","billing:write", "knowledge:write" , "knowledge:read"],
+                "Agent": ["customers:read" , "customers:write" , "orders:read" , "orders:write" ,"billing:read","billing:write" , "knowledge:read"]
             }
 
             for role_name, allowed_perms in roles_config.items():
