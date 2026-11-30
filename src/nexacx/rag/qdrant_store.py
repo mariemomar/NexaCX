@@ -23,7 +23,7 @@ class QdrantKnowledgeStore:
 
     def __init__(
         self,
-        url: str = settings.QDRANT_HOST,
+        url: str = settings.QDRANT_URL,
         api_key: str | None = None,
         collection_name: str = "nexacx_knowledge_base",
         dense_dim: int = 1024,
