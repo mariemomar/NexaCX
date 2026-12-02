@@ -45,8 +45,14 @@ async def public_chat_endpoint(
 
     classifier = StructuredIntentClassifier()
     checkpointer = getattr(request.app.state , "checkpointer" , None)
+
+    qdrant_store = getattr(request.app.state, "qdrant_store", None)
+    if qdrant_store is None:
+        raise ValueError("Qdrant store is not initialized")
+
     graph = build_nexacx_graph(
         db=db,
+        qdrant_store=qdrant_store,
         checkpointer=checkpointer,
         structured_classifier=classifier,
     )

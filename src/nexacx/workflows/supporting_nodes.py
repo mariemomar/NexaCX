@@ -1,11 +1,16 @@
 from typing import Any
 
+from fastapi import Depends
 
+
+from src.nexacx.api.v1.deps import get_qdrant_store
 from src.nexacx.workflows.state import GraphState
 
 from typing import Any
 
+from src.nexacx.config import settings
 from src.nexacx.rag.retrieve import KnowledgeRetrievalService
+from src.nexacx.rag.qdrant_store import QdrantKnowledgeStore
 
 POLICY_SYSTEM_PROMPT = """You are a policy and billing assistant for NexaCX.
 Answer the user's question using ONLY the provided numbered context blocks.
@@ -92,12 +97,14 @@ async def policy_node(
         for c in retrieval.citations
     ]
 
+    print(f"Policy node: Retrieved {len(serialized_citations)} citations for query: {query}")
+
     return {
         "active_workflow": None,
         "awaiting_slot": None,
         "citations": serialized_citations,
-        # "assistant_response": msg,
-        # "messages": [{"role": "assistant", "content": msg}],
+        "assistant_response": retrieval.context_block or fallback_msg,
+        "messages": [{"role": "assistant", "content": retrieval.context_block or fallback_msg}],
     }
 
 async def clarify_ambiguous_node(state: GraphState) -> dict[str, Any]:

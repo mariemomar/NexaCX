@@ -28,21 +28,28 @@ from src.nexacx.tools.refund_tools import (
     execute_get_refund_status,
     execute_request_refund,
 )
-retrieval_service = KnowledgeRetrievalService(qdrant_store=QdrantKnowledgeStore(), cohere_api_key=settings.COHERE_API_KEY )  # Replace with your actual API key
+
+
 
 def build_nexacx_graph(
     db: AsyncSession,
+    qdrant_store: QdrantKnowledgeStore,
     checkpointer: BaseCheckpointSaver | None = None,
     structured_classifier: Any | None = None,
+    retrieval_service: KnowledgeRetrievalService | None = None,
     request_refund_fn=execute_request_refund,
     get_refund_status_fn=execute_get_refund_status,
     get_invoice_fn=execute_get_invoice,
     check_payment_status_fn=execute_check_payment_status,
 ):
-    """
-    Assembles and compiles the NexaCX multi-turn support graph.
-    Pass `MemorySaver()` for local/testing or an `AsyncPostgresSaver` in production.
-    """
+    resolved_retrieval = retrieval_service or KnowledgeRetrievalService(
+        qdrant_store=qdrant_store,
+        cohere_api_key=settings.COHERE_API_KEY,
+        top_n=4,
+        min_relevance_score=0.2,
+    )
+
+   
     workflow = StateGraph(GraphState)
 
     # 1. Register nodes
@@ -72,7 +79,7 @@ def build_nexacx_graph(
         "policy_node",
         partial(
             policy_node,
-            retrieval_service=retrieval_service, 
+            retrieval_service=resolved_retrieval, 
             # llm_client=llm_client
             ))
 
