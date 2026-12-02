@@ -10,7 +10,7 @@ IntentType = Literal[  # asking for the specific action
     "get_refund_status",
     "auth_otp",
     "general_policy",
-    "ambiguous"
+    "ambiguous",
     "unknown",
 ]
 
@@ -26,6 +26,16 @@ AwaitingSlotType = Literal[ # what single missinig input assistant asks user to 
     "otp_email",
     "otp_code"
 ] | None
+
+class CitationItem(TypedDict):
+    index: int
+    document_id: str
+    title: str
+    category: str
+    section: str | None
+    page_number: int | None
+    relevance_score: float
+    snippet: str
 
 class GraphState(TypedDict):
     messages : Annotated[list[dict[str , Any]] , add_messages]
@@ -45,6 +55,10 @@ class GraphState(TypedDict):
     refund_id : str | None
     payment_id : str | None
     refund_reason : str | None
+
+    # RAG retrieval & citations
+    rag_category: str | None
+    citations: list[CitationItem]
 
     # latest tool output and final response
     last_tool_result: dict[str , Any] | None

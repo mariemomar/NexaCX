@@ -1,11 +1,14 @@
 from functools import partial
 from typing import Any
 
+from src.nexacx.config import settings
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.nexacx.rag.retrieve import KnowledgeRetrievalService
+from src.nexacx.rag.qdrant_store import QdrantKnowledgeStore
 from src.nexacx.workflows.intent import classify_intent_node
 from src.nexacx.workflows import (
     auth_node,
@@ -25,7 +28,7 @@ from src.nexacx.tools.refund_tools import (
     execute_get_refund_status,
     execute_request_refund,
 )
-
+retrieval_service = KnowledgeRetrievalService(qdrant_store=QdrantKnowledgeStore(), cohere_api_key=settings.COHERE_API_KEY )  # Replace with your actual API key
 
 def build_nexacx_graph(
     db: AsyncSession,
@@ -65,7 +68,14 @@ def build_nexacx_graph(
             get_refund_status_fn=get_refund_status_fn,
         ),
     )
-    workflow.add_node("policy_node", policy_node)
+    workflow.add_node(
+        "policy_node",
+        partial(
+            policy_node,
+            retrieval_service=retrieval_service, 
+            # llm_client=llm_client
+            ))
+
     workflow.add_node("clarify_ambiguous_node", clarify_ambiguous_node)
     workflow.add_node("handle_error_node", handle_error_node)
 
