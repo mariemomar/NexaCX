@@ -49,7 +49,7 @@ async def lifespan(app: FastAPI):
 
     qdrant_store = QdrantKnowledgeStore(
         url=os.getenv("QDRANT_URL", "http://localhost:6333"),
-        api_key=os.getenv("QDRANT_API_KEY"),
+        # api_key=os.getenv("QDRANT_API_KEY"),
         collection_name=os.getenv("QDRANT_COLLECTION", "nexacx_knowledge_base"),
         dense_dim=1024,
     )
