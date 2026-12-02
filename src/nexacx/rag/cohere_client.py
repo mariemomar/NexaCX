@@ -53,3 +53,29 @@ class CohereRAGClient:
             top_n=min(top_n, len(documents)),
         )
         return [(item.index, float(item.relevance_score)) for item in res.results]
+
+
+    async def generate_rag_answer(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        model: str = settings.COHERE_RAG_MODEL,
+        temperature: float = 0.2,
+    ) -> str:
+        response = await self._client.chat(
+            model=model,
+            max_tokens=settings.LLM_MAX_TOKENS,
+            temperature=temperature,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        )
+        # Cohere v2 ChatResponse returns message.content as a list of content blocks
+        parts = [
+            block.text
+            for block in (response.message.content or [])
+            if getattr(block, "text", None)
+        ]
+        return "\n".join(parts).strip()

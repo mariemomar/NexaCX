@@ -11,6 +11,7 @@ from typing import Any
 from src.nexacx.config import settings
 from src.nexacx.rag.retrieve import KnowledgeRetrievalService
 from src.nexacx.rag.qdrant_store import QdrantKnowledgeStore
+from src.nexacx.rag.cohere_client import CohereRAGClient
 
 POLICY_SYSTEM_PROMPT = """You are a policy and billing assistant for NexaCX.
 Answer the user's question using ONLY the provided numbered context blocks.
@@ -53,7 +54,6 @@ async def policy_node(
     state: GraphState,
     *,
     retrieval_service: KnowledgeRetrievalService,
-    # llm_client: Any,
     fallback_msg: str = (
         "Refund requests can be submitted for paid invoices and are reviewed by a billing specialist "
         "(`writing:billing`) before approval. Once you verify your account, I can check your invoice, "
@@ -70,18 +70,20 @@ async def policy_node(
         min_relevance_score=0.2,
     )
 
-    # if retrieval.citations:
-    #     user_prompt = (
-    #         f"User question: {query}\n\n"
-    #         f"Retrieved policy context:\n{retrieval.context_block}"
-    #     )
-    #     answer = await llm_client.generate(
-    #         system_prompt=POLICY_SYSTEM_PROMPT,
-    #         user_prompt=user_prompt,
-    #     )
-    #     msg = answer.strip()
-    # else:
-    #     msg = fallback_msg
+    if retrieval.citations:
+        rag_client = CohereRAGClient(
+            api_key=settings.COHERE_API_KEY,
+        )
+        msg = await rag_client.generate_rag_answer(
+            system_prompt=POLICY_SYSTEM_PROMPT,
+            user_prompt=(
+                f"User question: {query}\n\n"
+                f"Retrieved policy context:\n{retrieval.context_block}"
+            ),
+            model=settings.COHERE_RAG_MODEL,
+        )
+    else:
+        msg = fallback_msg
 
     serialized_citations = [
         {
@@ -103,8 +105,8 @@ async def policy_node(
         "active_workflow": None,
         "awaiting_slot": None,
         "citations": serialized_citations,
-        "assistant_response": retrieval.context_block or fallback_msg,
-        "messages": [{"role": "assistant", "content": retrieval.context_block or fallback_msg}],
+        "assistant_response": msg,
+        "messages": [{"role": "assistant", "content": msg}],
     }
 
 async def clarify_ambiguous_node(state: GraphState) -> dict[str, Any]:

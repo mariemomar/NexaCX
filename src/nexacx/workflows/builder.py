@@ -80,8 +80,7 @@ def build_nexacx_graph(
         partial(
             policy_node,
             retrieval_service=resolved_retrieval, 
-            # llm_client=llm_client
-            ))
+        ),)
 
     workflow.add_node("clarify_ambiguous_node", clarify_ambiguous_node)
     workflow.add_node("handle_error_node", handle_error_node)

@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     COHERE_API_KEY : str = ""
     COHERE_MODEL : str = ""
 
+    COHERE_RAG_MODEL : str = "command-xlarge-nightly"
+    LLM_MAX_TOKENS : int = 2048
+
     LLM_TEMPERATURE : float = 0.7
     LLM_TIMEOUT : float = 30.0
 
