@@ -13,7 +13,10 @@ class Settings(BaseSettings):
     # Database & Vector Stores
     DATABASE_URL: str
     QDRANT_URL : str = "http://localhost:6333"
+    QDRANT_COLLECTION : str = "nexacx_knowledge_base"
 
+    GROQ_API_KEY : str = None
+    
     # LLM & Agent Providers
     OPENAI_API_KEY: str
 
