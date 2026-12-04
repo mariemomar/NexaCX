@@ -5,7 +5,8 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.nexacx.api.v1.endpoints.auth import get_current_user, get_db
+from src.nexacx.api.v1.deps import get_current_user
+from src.nexacx.api.v1.endpoints.auth import get_db
 from src.nexacx.api.v1.deps import require_permission , get_qdrant_store
 from src.nexacx.db.models.user import User
 from src.nexacx.rag.ingest import DocumentIngestionService

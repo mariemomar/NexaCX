@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
 
-from src.nexacx.api.v1.endpoints.auth import get_current_user
+from src.nexacx.api.v1.deps import get_current_user
 from src.nexacx.db.session import get_db
 from src.nexacx.db.models import User , Role , Invitation
 from src.nexacx.schemas import InviteRequest , DeleteMemberRequest

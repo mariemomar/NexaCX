@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.nexacx.db.session import get_db
 from src.nexacx.security.password import get_password_hash , verify_password
 from src.nexacx.schemas import UserRegister, UserLogin , TokenResponse , UserResponse , AcceptInvitationRequest
+from src.nexacx.api.v1.deps import get_current_user
 from sqlalchemy import select
 from src.nexacx.db.models.role import Role
 from src.nexacx.db.models import User , Tenant , Role , Invitation
@@ -11,7 +12,6 @@ from src.nexacx.security.jwt import create_access_token , create_refresh_token ,
 from sqlalchemy.orm import selectinload  
 from src.nexacx.schemas.auth import RefreshTokenRequest
 from src.nexacx.security.password import get_password_hash
-from fastapi.security import OAuth2PasswordBearer
 from datetime import timezone , datetime
 
 auth_router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -167,30 +167,6 @@ async def refresh_token(refresh_request: RefreshTokenRequest , db: AsyncSession 
     token_type="bearer"
     )
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
-
-async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession = Depends(get_db))-> User:
-
-    payload = verify_token(token, "access")
-    user_id = payload.get("sub")
-    if not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token.",
-        )
-    result = await db.execute(
-        select(User).options(
-            selectinload(User.tenant),
-            selectinload(User.roles).selectinload(Role.permissions),
-        ).where(User.id == user_id)
-    )   
-    user = result.scalars().first()
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found.",
-        )
-    return user
 
 @auth_router.get("/me", response_model=UserResponse)
 async def get_current_user_info(current_user: User = Depends(get_current_user)):
