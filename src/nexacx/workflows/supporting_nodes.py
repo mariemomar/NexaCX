@@ -3,7 +3,6 @@ from typing import Any
 from fastapi import Depends
 
 
-from src.nexacx.api.v1.deps import get_qdrant_store
 from src.nexacx.workflows.state import GraphState
 
 from typing import Any
@@ -106,8 +105,10 @@ async def policy_node(
         "awaiting_slot": None,
         "citations": serialized_citations,
         "assistant_response": msg,
+        "retrieved_context": retrieval.context_block,
         "messages": [{"role": "assistant", "content": msg}],
     }
+
 
 async def clarify_ambiguous_node(state: GraphState) -> dict[str, Any]:
     msg = (
