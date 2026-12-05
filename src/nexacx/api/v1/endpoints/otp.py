@@ -25,6 +25,7 @@ async def request_otp(
     
     # 2. Find customer strictly within this tenant
     customer = await get_customer_by_email_and_tenant(payload.email, tenant.id, db)
+    print("___________>>>",customer.email , customer.id)
     if not customer:
         # Security tip: Return a generic success message even if email doesn't exist 
         # to prevent user enumeration attacks.

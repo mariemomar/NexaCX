@@ -237,3 +237,19 @@ if __name__ == "__main__":
             limit=20,  # Set to an integer to limit the number of rows evaluated
         )
     )
+
+"""
+=== Aggregate Ragas Scores ===
+{'faithfulness': 0.7991, 'answer_relevancy': 0.8217, 'context_precision': 0.9500, 'context_recall': 0.7833}
+
+=== Source Doc Hit Rate ===
+15.00%
+
+=== Lowest Faithfulness Rows ===
+        id                  policy_topic  source_doc_hit  faithfulness  context_recall
+policy_011                    paid_leave           False      0.000000             0.0
+policy_019              sickness_absence           False      0.166667             0.5
+policy_016                   remote_work           False      0.400000             0.5
+policy_017 personal_protective_equipment            True      0.500000             0.5
+policy_018               public_holidays           False      0.500000             0.5
+"""
