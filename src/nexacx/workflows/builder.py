@@ -1,5 +1,9 @@
 from functools import partial
 from typing import Any
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.graph import END, START, StateGraph
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.nexacx.config import settings
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -35,6 +39,8 @@ def build_nexacx_graph(
     db: AsyncSession,
     qdrant_store: QdrantKnowledgeStore,
     checkpointer: BaseCheckpointSaver | None = None,
+    *,
+    allow_memory_fallback: bool = False,
     structured_classifier: Any | None = None,
     retrieval_service: KnowledgeRetrievalService | None = None,
     request_refund_fn=execute_request_refund,
@@ -111,4 +117,13 @@ def build_nexacx_graph(
     workflow.add_edge("clarify_ambiguous_node", END)
     workflow.add_edge("handle_error_node", END)
 
-    return workflow.compile(checkpointer=checkpointer or MemorySaver())
+    resolved_checkpointer = checkpointer
+    if resolved_checkpointer is None:
+        if not allow_memory_fallback:
+            raise ValueError(
+                "A checkpointer (such as AsyncPostgresSaver) is required unless "
+                "allow_memory_fallback=True is explicitly set for tests."
+            )
+        resolved_checkpointer = MemorySaver()
+
+    return workflow.compile(checkpointer=resolved_checkpointer)
