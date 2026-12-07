@@ -2,7 +2,7 @@ import os
 from typing import Sequence
 import cohere
 from src.nexacx.config import settings
-
+from src.nexacx.resilience import provider_retry
 
 class CohereRAGClient:
     EMBED_MODEL = settings.EMBED_MODEL
@@ -15,6 +15,7 @@ class CohereRAGClient:
             raise ValueError("COHERE_API_KEY is not set.")
         self._client = cohere.AsyncClientV2(api_key=key)
 
+    @provider_retry(max_attempts=4, min_wait=1.0, max_wait=16.0)
     async def embed_documents(self, texts: Sequence[str], batch_size: int = 96) -> list[list[float]]:
         vectors: list[list[float]] = []
         for start in range(0, len(texts), batch_size):
@@ -28,6 +29,7 @@ class CohereRAGClient:
             vectors.extend(res.embeddings.float_)
         return vectors
 
+    @provider_retry(max_attempts=4, min_wait=1.0, max_wait=16.0)
     async def embed_query(self, query: str) -> list[float]:
         res = await self._client.embed(
             model=self.EMBED_MODEL,
@@ -37,6 +39,7 @@ class CohereRAGClient:
         )
         return res.embeddings.float_[0]
 
+    @provider_retry(max_attempts=4, min_wait=1.0, max_wait=16.0)
     async def rerank(
         self,
         query: str,
@@ -54,7 +57,7 @@ class CohereRAGClient:
         )
         return [(item.index, float(item.relevance_score)) for item in res.results]
 
-
+    @provider_retry(max_attempts=4, min_wait=1.0, max_wait=16.0)
     async def generate_rag_answer(
         self,
         *,
