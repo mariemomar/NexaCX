@@ -57,7 +57,15 @@ Apply the Alembic migration with `uv run alembic upgrade head`. Manager accounts
 
 ## Web application
 
-Open the project root at `/` after starting the FastAPI server. The web console includes sign-in and workspace registration, an overview, customer/order/invoice/payment/refund management, team membership, knowledge uploads, audit history, and an assistant chat/OTP preview. The payments and team screens use tenant-scoped list endpoints provided by the API.
+The web client is a React + TypeScript application built with Vite and React Router. For frontend development, run FastAPI in one terminal and then:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`; Vite proxies `/api` requests to FastAPI on port 8000. To build the frontend for FastAPI to serve from `/`, run `npm run build` in `frontend` first. The console includes sign-in and workspace registration, an overview, customer/order/invoice/payment/refund management, team membership, knowledge uploads, audit history, and an assistant chat/OTP preview. Access tokens refresh automatically while the refresh token remains valid.
 
 
 alembic

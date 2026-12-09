@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 import uuid
 from fastapi import FastAPI, Depends
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from src.nexacx.rag.qdrant_store import QdrantKnowledgeStore
 from src.nexacx.config import settings
@@ -118,11 +118,20 @@ async def audit_mutations(request, call_next):
 
 @app.get("/admin/audit", include_in_schema=False)
 async def audit_console():
-    return FileResponse(Path(__file__).parent / "static" / "audit.html")
+    return await frontend()
 
 @app.get("/", include_in_schema=False)
 async def frontend():
-    return FileResponse(Path(__file__).parent / "static" / "index.html")
+    index_file = Path(__file__).parent / "static" / "app" / "index.html"
+    if index_file.is_file():
+        return FileResponse(index_file)
+    return HTMLResponse(
+        "<main style='font:16px system-ui;max-width:640px;margin:12vh auto;padding:24px;color:#203229'>"
+        "<h1>NexaCX web app</h1><p>The React production build has not been generated yet.</p>"
+        "<p>In <code>frontend</code>, run <code>npm install</code> and <code>npm run build</code>, "
+        "or run <code>npm run dev</code> and open <a href='http://localhost:5173'>localhost:5173</a>.</p></main>",
+        status_code=503,
+    )
 
 # Configure CORS Middleware (adjust origins for production)
 app.add_middleware(
@@ -146,3 +155,19 @@ async def database_health_check(db: AsyncSession = Depends(get_db)):
             return {"status": "unhealthy", "details": "Unexpected response from database."}
     except Exception as e:
         return {"status": "unhealthy", "details": str(e)}
+
+
+@app.get("/{frontend_path:path}", include_in_schema=False)
+async def frontend_routes(frontend_path: str):
+    # Serve Vite assets directly and send client-side routes to the React entry point.
+    asset_root = (Path(__file__).parent / "static" / "app").resolve()
+    requested = (asset_root / frontend_path).resolve()
+    try:
+        requested.relative_to(asset_root)
+    except ValueError:
+        requested = asset_root / "index.html"
+    if requested.is_file():
+        return FileResponse(requested)
+    if (asset_root / "index.html").is_file():
+        return FileResponse(asset_root / "index.html")
+    return await frontend()

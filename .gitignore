@@ -137,3 +137,8 @@ logs/
 *.log
 tmp/
 temp/
+
+# Frontend dependencies and generated Vite bundle
+frontend/node_modules/
+frontend/*.tsbuildinfo
+src/nexacx/static/app/
