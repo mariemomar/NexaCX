@@ -83,10 +83,4 @@ uv run alembic upgrade head
 ```bash
 uv run python -m src.nexacx.db.seed
 ```
-## if error of DEBUG
-```bash
-python src/nexacx/db/seed.py 
-```
 
-what next:
-fix problem of thread id by saving the session id after the otp like the access token
