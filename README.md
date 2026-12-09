@@ -67,6 +67,10 @@ npm run dev
 
 Open `http://localhost:5173`; Vite proxies `/api` requests to FastAPI on port 8000. To build the frontend for FastAPI to serve from `/`, run `npm run build` in `frontend` first. The console includes sign-in and workspace registration, an overview, customer/order/invoice/payment/refund management, team membership, knowledge uploads, audit history, and an assistant chat/OTP preview. Access tokens refresh automatically while the refresh token remains valid.
 
+## GitHub Actions
+
+The CI workflow runs the backend test suite and Python syntax check on Python 3.10 and 3.12, and type-checks/builds the React frontend. Dependabot checks Python, npm, and GitHub Actions dependencies weekly.
+
 
 alembic
 ## check changes and do a version
