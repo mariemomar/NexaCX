@@ -13,5 +13,6 @@ from .refund import Refund
 from .otp import ChatOTPVerification
 from .refund_request import RefundRequest
 from .knowledge import KnowledgeDocument
+from .audit import AuditEvent, IdempotencyRecord
 
 __all__ = ["Base", "Permission", "Role", "Tenant", "User" , "Invitation" , "Customer" , "Order" , "OrderTrackingEvent" , "Invoice" , "Refund" , "ChatOTPVerification"]

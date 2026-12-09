@@ -57,6 +57,7 @@ async def seed_permissions_and_roles():
         {"name":"billing:read" , "description": "Can view billing details"},
         {"name":"knowledge:read" , "description": "Can view documents details"},
         {"name":"knowledge:write" , "description": "Can upload or update documents"},
+        {"name":"audit:read" , "description": "Can view the workspace audit trail"},
 
         ]
 
@@ -82,7 +83,7 @@ async def seed_permissions_and_roles():
 
             # 2. Ensure Roles Exist (Manager, Agent)
             roles_config = {
-                "Manager": ["team:invite", "team:remove" , "customers:read" , "customers:write" , "orders:read" , "orders:write" , "billing:read","billing:write", "knowledge:write" , "knowledge:read"],
+                "Manager": ["team:invite", "team:remove" , "customers:read" , "customers:write" , "orders:read" , "orders:write" , "billing:read","billing:write", "knowledge:write" , "knowledge:read", "audit:read"],
                 "Agent": ["customers:read" , "customers:write" , "orders:read" , "orders:write" ,"billing:read","billing:write" , "knowledge:read"]
             }
 

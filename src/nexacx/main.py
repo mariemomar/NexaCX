@@ -1,12 +1,17 @@
 from contextlib import asynccontextmanager
 import os
+from pathlib import Path
+import uuid
 from fastapi import FastAPI, Depends
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from src.nexacx.rag.qdrant_store import QdrantKnowledgeStore
 from src.nexacx.config import settings
 from src.nexacx.db.session import get_db, engine, AsyncSessionLocal 
 from src.nexacx.db.models.base import Base
 from src.nexacx.db.models import User , Role 
+from src.nexacx.db.models.audit import AuditEvent
+from src.nexacx.security.jwt import verify_token
 from src.nexacx.workflows.checkpointer import create_postgres_checkpointer
 from src.nexacx.workflows.refund_workflow_node import build_refund_workflow_node
 from src.nexacx.workflows.builder import build_nexacx_graph
@@ -86,6 +91,34 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(api_router, prefix=settings.API_V1_STR)
+
+@app.middleware("http")
+async def audit_mutations(request, call_next):
+    response = await call_next(request)
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and request.url.path.startswith(settings.API_V1_STR):
+        authorization = request.headers.get("authorization", "")
+        if authorization.lower().startswith("bearer "):
+            try:
+                claims = verify_token(authorization[7:].strip(), "access")
+                tenant_id, actor_id = uuid.UUID(claims["tenant_id"]), uuid.UUID(claims["sub"])
+                async with AsyncSessionLocal() as session:
+                    session.add(AuditEvent(
+                        tenant_id=tenant_id, actor_id=actor_id,
+                        action=f"http.{request.method.lower()}",
+                        resource_type=request.url.path.removeprefix(settings.API_V1_STR).strip("/") or "api",
+                        outcome="success" if response.status_code < 400 else "failure",
+                        details={"status_code": response.status_code},
+                        ip_address=request.client.host if request.client else None,
+                    ))
+                    await session.commit()
+            except Exception:
+                # Audit persistence must not alter the result of the protected request.
+                pass
+    return response
+
+@app.get("/admin/audit", include_in_schema=False)
+async def audit_console():
+    return FileResponse(Path(__file__).parent / "static" / "audit.html")
 
 # Configure CORS Middleware (adjust origins for production)
 app.add_middleware(

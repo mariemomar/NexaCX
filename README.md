@@ -51,6 +51,10 @@ src/nexacx/
 uv run uvicorn src.nexacx.main:app --reload
 ```
 
+## Audit trail and idempotency
+
+Apply the Alembic migration with `uv run alembic upgrade head`. Manager accounts receive `audit:read` after running the permission seeder (`uv run python -m src.nexacx.db.seed`). The audit console is available at `/admin/audit`; it uses the signed-in manager's bearer token and returns only events for that manager's tenant. Authenticated API mutations are logged with their path, outcome, actor, and timestamp; refund, team, and knowledge writes also include domain details. Refund creation and refund approval/rejection require an `Idempotency-Key` header. Repeating the same key and request replays the stored response; reusing a key with a different request returns `409`.
+
 
 alembic
 ## check changes and do a version

@@ -6,5 +6,6 @@ from .invoice import invoice_router
 from .payment import payment_router
 from .refund import refund_router
 from .chat import chat_router
+from .audit import audit_router
 from .otp import otp_router
 from .knowledge import knowledge_router

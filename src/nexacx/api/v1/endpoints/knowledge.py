@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +14,7 @@ from src.nexacx.rag.lifecycle import KnowledgeLifecycleService
 from src.nexacx.rag.qdrant_store import QdrantKnowledgeStore
 from src.nexacx.rag.retrieve import KnowledgeRetrievalService
 from src.nexacx.schemas.knowledge import *
+from src.nexacx.services.audit import record_audit
 
 
 knowledge_router = APIRouter(prefix="/knowledge", tags=["Knowledge Base"])
@@ -65,6 +66,7 @@ def _build_services(
     status_code=status.HTTP_201_CREATED,
 )
 async def upload_knowledge_document(
+    request: Request,
     file: UploadFile = File(...),
     title: str | None = Form(default=None),
     category: str = Form(default="general"),
@@ -89,6 +91,10 @@ async def upload_knowledge_document(
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    record_audit(db, tenant_id=current_user.tenant_id, actor_id=current_user.id,
+        action="knowledge.document_uploaded", resource_type="knowledge_document",
+        resource_id=result.document.id, details={"title": doc_title, "category": category}, request=request)
 
     return IngestionResponse(
         document=KnowledgeDocumentResponse.model_validate(result.document),
@@ -121,6 +127,7 @@ async def list_knowledge_documents(
 )
 async def update_knowledge_document(
     document_id: UUID,
+    request: Request,
     file: UploadFile = File(...),
     title: str | None = Form(default=None),
     category: str | None = Form(default=None),
@@ -146,6 +153,10 @@ async def update_knowledge_document(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
+    record_audit(db, tenant_id=current_user.tenant_id, actor_id=current_user.id,
+        action="knowledge.document_updated", resource_type="knowledge_document",
+        resource_id=document_id, details={"title": title, "category": category}, request=request)
+
     return IngestionResponse(
         document=KnowledgeDocumentResponse.model_validate(result.document),
         chunks_indexed=result.chunks_indexed,
@@ -159,6 +170,7 @@ async def update_knowledge_document(
 )
 async def delete_knowledge_document(
     document_id: UUID,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     qdrant_store: QdrantKnowledgeStore = Depends(get_qdrant_store),
     current_user: User = Depends(require_permission("knowledge:write")),
@@ -168,6 +180,9 @@ async def delete_knowledge_document(
         tenant_id=current_user.tenant_id,
         document_id=document_id,
     )
+    record_audit(db, tenant_id=current_user.tenant_id, actor_id=current_user.id,
+        action="knowledge.document_deleted", resource_type="knowledge_document",
+        resource_id=document_id, request=request)
     return DeletionResponse(
         document_id=result.document_id,
         tenant_id=result.tenant_id,

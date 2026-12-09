@@ -5,7 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.nexacx.api.v1.deps import require_permission
 from src.nexacx.db.models import RefundRequest
 
-from fastapi import APIRouter , status , Depends , HTTPException, Query
+from fastapi import APIRouter , status , Depends , HTTPException, Query, Request, Header
+from fastapi.encoders import jsonable_encoder
 from typing import Optional
 from uuid import UUID
 from sqlalchemy import func, or_, and_, select
@@ -13,6 +14,7 @@ from sqlalchemy.future import select
 import uuid
 from uuid import UUID
 from datetime import datetime, timezone
+from src.nexacx.services.audit import record_audit, replay_idempotent, request_fingerprint, save_idempotency
 
 
 
@@ -21,9 +23,16 @@ refund_router = APIRouter(prefix="/refund" , tags=["Refund Management"])
 @refund_router.post("/" , response_model=RefundResponse ,status_code=status.HTTP_201_CREATED)
 async def create_refund(
     body:RefundCreate,
+    request: Request,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     current_user : User = Depends(require_permission("billing:write")),
     db:AsyncSession = Depends(get_db)
 ):
+    fingerprint = request_fingerprint(body.model_dump(mode="json"))
+    replay = await replay_idempotent(db, tenant_id=current_user.tenant_id,
+        operation="refund.create", key=idempotency_key, fingerprint=fingerprint)
+    if replay:
+        return replay[1]
     txn_result = await db.execute(
         select(PaymentTransaction)
         .where(body.payment_transaction_id == PaymentTransaction.id)
@@ -92,22 +101,24 @@ async def create_refund(
     else:
         invoice.status = "partially_refunded"
 
+    await db.flush()
+    response_body = {
+        "id": refund.id, "tenant_id": refund.tenant_id, "invoice_id": refund.invoice_id,
+        "payment_transaction_id": refund.payment_transaction_id, "amount": refund.amount,
+        "currency": refund.currency, "reason": refund.reason, "status": refund.status,
+        "gateway_refund_reference": refund.gateway_refund_reference,
+        "remaining_refundable_amount": round(remaining_balance, 2), "created_at": refund.created_at,
+    }
+    record_audit(db, tenant_id=current_user.tenant_id, actor_id=current_user.id,
+        action="refund.created", resource_type="refund", resource_id=refund.id,
+        details={"amount": str(body.amount), "currency": transaction.currency, "invoice_id": str(invoice.id)}, request=request)
+    save_idempotency(db, tenant_id=current_user.tenant_id, operation="refund.create",
+        key=idempotency_key, fingerprint=fingerprint, status_code=201,
+        body=jsonable_encoder(response_body))
     await db.commit()
     await db.refresh(refund)
 
-    return {
-        "id": refund.id,
-        "tenant_id": refund.tenant_id,
-        "invoice_id": refund.invoice_id,
-        "payment_transaction_id": refund.payment_transaction_id,
-        "amount": refund.amount,
-        "currency": refund.currency,
-        "reason": refund.reason,
-        "status": refund.status,
-        "gateway_refund_reference": refund.gateway_refund_reference,
-        "remaining_refundable_amount": round(remaining_balance, 2),
-        "created_at": refund.created_at
-    }
+    return response_body
 
 
 
@@ -210,6 +221,8 @@ async def update_refund_status_in_db(
     new_status: str,
     reviewer_id: UUID | None = None,
     review_note: str | None = None,
+    actor_id: UUID | None = None,
+    request: Request | None = None,
 ) -> RefundRequest:
     if new_status not in {"approved", "rejected"}:
         raise ValueError(f"Unsupported target status: {new_status}")
@@ -247,6 +260,10 @@ async def update_refund_status_in_db(
     if review_note is not None and hasattr(refund, "review_note"):
         refund.review_note = review_note
 
+    record_audit(db, tenant_id=tenant_id, actor_id=actor_id,
+        action=f"refund.{new_status}", resource_type="refund_request", resource_id=refund.id,
+        details={"from_status": "pending_approval", "to_status": new_status,
+                 "review_note": review_note}, request=request)
     try:
         await db.commit()
     except Exception as exc:
@@ -266,9 +283,16 @@ async def update_refund_status_in_db(
 )
 async def approve_refund_request(
     payload: RefundDecisionRequest,
+    request: Request,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_permission("billing:write")),
 ):
+    fingerprint = request_fingerprint(payload.model_dump(mode="json"))
+    replay = await replay_idempotent(db, tenant_id=current_user.tenant_id,
+        operation="refund.approve", key=idempotency_key, fingerprint=fingerprint)
+    if replay:
+        return replay[1]
     refund = await update_refund_status_in_db(
         db=db,
         refund_id=payload.refund_request_id,
@@ -276,9 +300,15 @@ async def approve_refund_request(
         new_status="approved",
         reviewer_id=getattr(payload, "reviewer_id", None) or current_user.id,
         review_note=getattr(payload, "note", None),
+        actor_id=current_user.id, request=request,
     )
     # Trigger external payment/refund gateway call here if your billing flow requires it
-    return RefundDecisionResponse.model_validate(refund)
+    response = RefundDecisionResponse.model_validate(refund)
+    save_idempotency(db, tenant_id=current_user.tenant_id, operation="refund.approve",
+        key=idempotency_key, fingerprint=fingerprint, status_code=200,
+        body=jsonable_encoder(response.model_dump(mode="json")))
+    await db.commit()
+    return response
 
 
 @refund_router.post(
@@ -289,9 +319,16 @@ async def approve_refund_request(
 async def reject_refund_request(
 
     payload: RefundDecisionRequest,
+    request: Request,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     current_user: User = Depends(require_permission("billing:write")),
     db: AsyncSession = Depends(get_db),
 ):
+    fingerprint = request_fingerprint(payload.model_dump(mode="json"))
+    replay = await replay_idempotent(db, tenant_id=current_user.tenant_id,
+        operation="refund.reject", key=idempotency_key, fingerprint=fingerprint)
+    if replay:
+        return replay[1]
     refund = await update_refund_status_in_db(
         db=db,
         refund_id=payload.refund_request_id,
@@ -299,5 +336,11 @@ async def reject_refund_request(
         new_status="rejected",
         reviewer_id=getattr(payload, "reviewer_id", None) or current_user.id,
         review_note=getattr(payload, "note", None),
+        actor_id=current_user.id, request=request,
     )
-    return RefundDecisionResponse.model_validate(refund)
+    response = RefundDecisionResponse.model_validate(refund)
+    save_idempotency(db, tenant_id=current_user.tenant_id, operation="refund.reject",
+        key=idempotency_key, fingerprint=fingerprint, status_code=200,
+        body=jsonable_encoder(response.model_dump(mode="json")))
+    await db.commit()
+    return response

@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
@@ -10,12 +10,14 @@ from src.nexacx.db.session import get_db
 from src.nexacx.db.models import User , Role , Invitation
 from src.nexacx.schemas import InviteRequest , DeleteMemberRequest
 from src.nexacx.api.v1.deps import require_permission
+from src.nexacx.services.audit import record_audit
 
 team_router = APIRouter(prefix="/team" , tags=["Team Management"])
 
 @team_router.post("/invite" , status_code = status.HTTP_201_CREATED)
 async def invite_team_member(
     body:InviteRequest,
+    request: Request,
     # current_user: User = Depends(require_permission("team:invite")),
     current_user: User = Depends(get_current_user),
     db : AsyncSession = Depends(get_db)
@@ -57,6 +59,9 @@ async def invite_team_member(
 
     )
     db.add(invitation)
+    record_audit(db, tenant_id=current_user.tenant_id, actor_id=current_user.id,
+        action="team.invitation_created", resource_type="invitation", resource_id=invitation.id,
+        details={"email": body.email, "role": body.role_name}, request=request)
     await db.commit()
     await db.refresh(invitation)
     return {
@@ -68,6 +73,7 @@ async def invite_team_member(
 @team_router.delete("/delete" ,  status_code = status.HTTP_200_OK)
 async def remove_team_member(
     body:DeleteMemberRequest,
+    request: Request,
     current_user : User = Depends(require_permission("team:remove")),
     db:AsyncSession = Depends(get_db)):
 
@@ -105,10 +111,14 @@ async def remove_team_member(
         )
 
     # 5. Delete the user from the database
+    removed_id = target_user.id
+    record_audit(db, tenant_id=current_user.tenant_id, actor_id=current_user.id,
+        action="team.member_removed", resource_type="user", resource_id=removed_id,
+        details={"email": target_user.email}, request=request)
     await db.delete(target_user)
     await db.commit()
 
     return {
         "message": f"Successfully removed {body.email} from the workspace.",
-        "removed_user_id": str(target_user.id)
+        "removed_user_id": str(removed_id)
     }
