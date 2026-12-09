@@ -70,6 +70,7 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src"]
+artifacts = ["src/nexacx/static/*.html"]
 
 [tool.pytest.ini_options]
 minversion = "6.0"

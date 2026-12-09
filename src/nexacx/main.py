@@ -120,6 +120,10 @@ async def audit_mutations(request, call_next):
 async def audit_console():
     return FileResponse(Path(__file__).parent / "static" / "audit.html")
 
+@app.get("/", include_in_schema=False)
+async def frontend():
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
+
 # Configure CORS Middleware (adjust origins for production)
 app.add_middleware(
     CORSMiddleware,

@@ -14,6 +14,22 @@ from src.nexacx.services.audit import record_audit
 
 team_router = APIRouter(prefix="/team" , tags=["Team Management"])
 
+@team_router.get("/", status_code=status.HTTP_200_OK)
+async def list_team_members(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if not any(role.name == "Manager" for role in current_user.roles):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only managers can view workspace members.")
+    result = await db.execute(
+        select(User).options(selectinload(User.roles)).where(User.tenant_id == current_user.tenant_id)
+    )
+    members = result.scalars().all()
+    return {"total": len(members), "data": [
+        {"id": str(member.id), "email": member.email, "roles": [role.name for role in member.roles]}
+        for member in members
+    ]}
+
 @team_router.post("/invite" , status_code = status.HTTP_201_CREATED)
 async def invite_team_member(
     body:InviteRequest,

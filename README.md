@@ -55,6 +55,10 @@ uv run uvicorn src.nexacx.main:app --reload
 
 Apply the Alembic migration with `uv run alembic upgrade head`. Manager accounts receive `audit:read` after running the permission seeder (`uv run python -m src.nexacx.db.seed`). The audit console is available at `/admin/audit`; it uses the signed-in manager's bearer token and returns only events for that manager's tenant. Authenticated API mutations are logged with their path, outcome, actor, and timestamp; refund, team, and knowledge writes also include domain details. Refund creation and refund approval/rejection require an `Idempotency-Key` header. Repeating the same key and request replays the stored response; reusing a key with a different request returns `409`.
 
+## Web application
+
+Open the project root at `/` after starting the FastAPI server. The web console includes sign-in and workspace registration, an overview, customer/order/invoice/payment/refund management, team membership, knowledge uploads, audit history, and an assistant chat/OTP preview. The payments and team screens use tenant-scoped list endpoints provided by the API.
+
 
 alembic
 ## check changes and do a version

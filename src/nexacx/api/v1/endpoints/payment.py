@@ -27,6 +27,28 @@ payment_gateway_breaker = AsyncCircuitBreaker(
 )
 
 
+@payment_router.get("/", status_code=status.HTTP_200_OK)
+async def list_payments(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+    current_user: User = Depends(require_permission("billing:read")),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(PaymentTransaction)
+        .where(PaymentTransaction.tenant_id == current_user.tenant_id)
+        .order_by(PaymentTransaction.created_at.desc())
+        .offset(skip)
+        .limit(limit)
+    )
+    rows = result.scalars().all()
+    total = await db.scalar(
+        select(func.count()).select_from(PaymentTransaction)
+        .where(PaymentTransaction.tenant_id == current_user.tenant_id)
+    )
+    return {"total": total or 0, "skip": skip, "limit": limit, "data": rows}
+
+
 class _SimulatedGatewayError(RuntimeError):
     """Represents a transient/downstream payment gateway failure."""
 
