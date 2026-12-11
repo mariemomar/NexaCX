@@ -1,90 +1,157 @@
-# NexaCX Billing & Refund Assistant
+# NexaCX
 
-A multi-tenant customer support backend built with **FastAPI**, **Async SQLAlchemy** and **PyJWT**. It handles invoice and payment lookups, OTP-gated account access, and human-approved refund requests.
+NexaCX is a multi-tenant customer operations platform. It combines a FastAPI backend and a React web app for customer, order, invoice, payment, refund, team, knowledge-base, and support-assistant workflows.
 
----
+## What's included
 
-## Architecture & Domain Model
+- **Customer operations:** manage customer profiles, orders, order tracking, invoices, and payment transactions.
+- **Support assistant:** answer customer questions using the workspace knowledge base and account data. Customer account access is protected by email OTP verification.
+- **Refund handling:** the assistant can submit a refund request for human review. Authorized staff can approve or reject requests. The payments/refunds API also includes simulated transaction operations.
+- **Workspace administration:** manage team invitations and members, and review a tenant-scoped audit trail of authenticated API mutations.
+- **Reliability:** async SQLAlchemy with PostgreSQL, Qdrant for knowledge retrieval, and request idempotency for refund writes.
 
-* **Multi-Tenant Isolation:** Every database lookup and write is scoped by `tenant_id` and `customer_id` derived from verified JWT claims on the backend—never from LLM-supplied IDs or request bodies.
-* **Invoice-First Payment Lookups:** `Payment` records link to `Invoice` via `invoice_id`, and `Invoice` owns `customer_id` and `tenant_id`. Payment status checks resolve through `Invoice` rather than `Order`.
-* **Human-in-the-Loop Refunds:** The assistant cannot issue direct refunds. Instead, `request_refund` creates a `RefundRequest` in `pending_approval` status for review and decision (`approved` / `rejected`) by authorized billing staff holding `writing:billing`.
-* **Async SQLAlchemy Safety:** Relationships use `lazy="raise"` and explicit eager loading (`selectinload`) to avoid accidental synchronous lazy loads in `AsyncSession`.
+## Technology
 
----
+| Area | Technology |
+| --- | --- |
+| API | Python, FastAPI, Pydantic |
+| Database | PostgreSQL, SQLAlchemy async, Alembic |
+| Assistant | LangGraph and configurable OpenAI or Cohere provider |
+| Knowledge search | Qdrant |
+| Web app | React, TypeScript, Vite, React Router |
+| Tests and CI | pytest, GitHub Actions |
 
-## Implemented Tools & Endpoints
+## Requirements
 
-### LLM Tool Calling 
-* `check_payment_status(invoice_id?, payment_id?)`: Looks up payment status via `Payment -> Invoice` ownership checks, falls back to the customer's latest invoice/payment when IDs are omitted, and distinguishes unpaid invoices with no payment attempt yet.
-* `get_invoice(invoice_id?)`: Retrieves invoice details scoped to `(tenant_id, customer_id)`, defaulting to the customer's most recent invoice.
-* `request_refund(reason, invoice_id?, order_id?)`: Validates non-empty reason and UUIDs, resolves or verifies target records, enforces paid invoice eligibility (`paid`, `settled`, `completed`), prevents duplicate `pending_approval` requests, and queues a `RefundRequest`.
-* `get_refund_status(refund_id?, invoice_id?, order_id?)`: Checks refund request status, amount, currency, reason, and reviewer notes/timestamps, defaulting to the latest request.
+- Python 3.10 or newer
+- [uv](https://docs.astral.sh/uv/)
+- Node.js 20 or newer and npm
+- Docker and Docker Compose for local PostgreSQL and Qdrant, or equivalent services
+- An OpenAI or Cohere API key to use the assistant
 
-### Agent Review Router (`/api/v1/agent/refund-requests`)
-* `GET /api/v1/agent/refund-requests`: Lists refund requests for the agent's `tenant_id` with optional `status`, `customer_id`, and `invoice_id` filters plus pagination.
-* `GET /api/v1/agent/refund-requests/{request_id}`: Fetches detailed request state with eager-loaded `invoice` and `customer` relations.
-* `POST /api/v1/agent/refund-requests/{request_id}/decision`: Approves or rejects a `pending_approval` request using row locking (`with_for_update()`), enforcing `writing:billing`, and recording `reviewed_by_id`, `reviewer_note`, and `reviewed_at`.
+## Local development
 
----
+### 1. Start PostgreSQL and Qdrant
 
-## Project Structure
-
-```text
-src/nexacx/
-├── db/
-│   ├── models.py          # RefundRequest, Invoice, Payment, Order, Customer, Tenant
-│   └── session.py         # AsyncEngine, async_sessionmaker, get_db dependency
-├── tools/
-│   ├── schemas.py         # Cohere V2 tool definitions & Pydantic input models
-│   ├── billing_tools.py   # execute_check_payment_status, execute_get_invoice
-│   ├── refund_tools.py    # execute_request_refund, execute_get_refund_status
-│   └── dispatcher.py      # Auth/OTP gate & tool execution router (run_tool_call)
-└── routers/
-    ├── chat.py            # Customer chat widget endpoint (message + widget_key + JWT)
-    └── agent_refunds.py   # Staff queue & writing:billing approval endpoints
-
-```
-
-## running the app 
-```bash
-uv run uvicorn src.nexacx.main:app --reload
-```
-
-## Audit trail and idempotency
-
-Apply the Alembic migration with `uv run alembic upgrade head`. Manager accounts receive `audit:read` after running the permission seeder (`uv run python -m src.nexacx.db.seed`). The audit console is available at `/admin/audit`; it uses the signed-in manager's bearer token and returns only events for that manager's tenant. Authenticated API mutations are logged with their path, outcome, actor, and timestamp; refund, team, and knowledge writes also include domain details. Refund creation and refund approval/rejection require an `Idempotency-Key` header. Repeating the same key and request replays the stored response; reusing a key with a different request returns `409`.
-
-## Web application
-
-The web client is a React + TypeScript application built with Vite and React Router. For frontend development, run FastAPI in one terminal and then:
+The provided Compose file starts PostgreSQL 15 and Qdrant:
 
 ```bash
-cd frontend
-npm install
-npm run dev
+docker compose -f docker/docker-compose.yml up -d
 ```
 
-Open `http://localhost:5173`; Vite proxies `/api` requests to FastAPI on port 8000. To build the frontend for FastAPI to serve from `/`, run `npm run build` in `frontend` first. The console includes sign-in and workspace registration, an overview, customer/order/invoice/payment/refund management, team membership, knowledge uploads, audit history, and an assistant chat/OTP preview. Access tokens refresh automatically while the refresh token remains valid.
+The local PostgreSQL credentials are defined in `docker/.env.postgres`.
 
-## GitHub Actions
+### 2. Configure the backend
 
-The CI workflow runs the backend test suite and Python syntax check on Python 3.10 and 3.12, and type-checks/builds the React frontend. Dependabot checks Python, npm, and GitHub Actions dependencies weekly.
+Copy `.env.example` to `.env`, then set at least the database URL, JWT secret, and token algorithm:
 
+```dotenv
+DATABASE_URL=postgresql+asyncpg://postgres:postgres_password@localhost:5432/nexacx_db
+QDRANT_URL=http://localhost:6333
+SECRET_KEY=replace-with-a-long-random-secret
+TOKEN_ALGORITHM=HS256
+```
 
-alembic
-## check changes and do a version
+To enable assistant responses, configure a provider and its credentials. For OpenAI, for example:
+
+```dotenv
+LLM_PROVIDER=openai
+OPENAI_API_KEY=your-api-key
+OPENAI_MODEL=your-model-name
+```
+
+Alternatively set `LLM_PROVIDER=cohere`, `COHERE_API_KEY`, and `COHERE_MODEL`. Keep real credentials in `.env` or a secret manager; do not commit them.
+
+Install the Python dependencies and apply the database migrations:
+
 ```bash
-uv run alembic revision --autogenerate -m ""
-
-```
-## To apply the migration to your database: Run:
-```bash
-uv run alembic upgrade head
+uv sync --locked --extra dev
+uv run alembic -c src/nexacx/db/alembic.ini.example upgrade head
 ```
 
-## run seed
+Create the default roles and permissions, including the Manager `audit:read` permission:
+
 ```bash
 uv run python -m src.nexacx.db.seed
 ```
 
+The API also calls SQLAlchemy `create_all` during startup and ensures the default role names exist. Alembic remains the migration path for existing databases.
+
+### 3. Run the API
+
+```bash
+uv run uvicorn src.nexacx.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+The API is available at `http://localhost:8000`; interactive API docs are at `http://localhost:8000/docs`.
+
+### 4. Run the web app
+
+In another terminal:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open `http://localhost:5173`. Vite proxies `/api` requests to the API at port 8000. For a production build served by FastAPI from `/`, run `npm run build` in `frontend` before starting the API.
+
+## Main API routes
+
+All routes below are under `/api/v1`.
+
+| Area | Routes |
+| --- | --- |
+| Authentication | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/me`, `/auth/accept-invite` |
+| Customers | `/customers/` |
+| Orders | `/orders/`, `/orders/{order_id}/tracking` |
+| Invoices | `/invoices/`, `/invoices/customer/{customer_id}`, `/invoices/{invoice_id}/status` |
+| Payments | `/payments/`, `/payments/simulate` |
+| Refunds | `/refund/`, `/refund/approve`, `/refund/reject` |
+| Team | `/team/`, `/team/invite`, `/team/delete` |
+| Knowledge base | `/knowledge/`, `/knowledge/upload`, `/knowledge/query` |
+| Customer chat | `/public/chat/`, `/public/chat/request-otp`, `/public/chat/verify-otp` |
+| Audit | `/audit/events` |
+
+Staff routes use bearer access tokens and permission checks. Customer chat uses the tenant widget key and, after verification, a separate customer chat-session token.
+
+## Refunds and idempotency
+
+There are two refund paths:
+
+1. A customer asks the assistant for a refund. The workflow creates a `RefundRequest` in `pending_approval`; it does not issue a refund immediately. Staff review it with `POST /api/v1/refund/approve` or `/api/v1/refund/reject`.
+2. An authorized staff user can use `POST /api/v1/refund/` to create a simulated refund against a successful payment transaction.
+
+The direct refund endpoint and both staff decision endpoints require an `Idempotency-Key` header. Generate a unique key for a new operation and reuse that key only when retrying the same request. Reusing a key with a different payload returns `409 Conflict`. Assistant-submitted requests use a pending-request duplicate check in the refund workflow instead of this HTTP header.
+
+## Audit trail
+
+Authenticated `POST`, `PUT`, `PATCH`, and `DELETE` API calls are recorded with their actor, route, outcome, and timestamp. Refund, team, and knowledge writes also add domain-level details. Audit reads are scoped to the current tenant and require `audit:read`.
+
+In the web app, open **Audit trail** from the navigation. The legacy `/admin/audit` path redirects to the same screen.
+
+## Development notes
+
+- The OTP email dispatch is not connected yet. In the current development flow, a generated code is printed by the API process.
+- Team invitation email delivery is not connected yet. The invite endpoint returns an invitation token for development/testing; share it only through a secure channel.
+- The payment and refund gateway behavior in this project is simulated. Connect a real provider before using it for actual transactions.
+- The assistant requires a supported LLM provider and working Qdrant/PostgreSQL services.
+
+## Tests and CI
+
+Run the backend suite with:
+
+```bash
+uv run pytest
+```
+
+Run the frontend TypeScript check and production build with:
+
+```bash
+cd frontend
+npm ci
+npm run build
+```
+
+GitHub Actions runs backend tests on Python 3.10 and 3.12 and builds the frontend. Dependabot checks Python, npm, and GitHub Actions dependencies weekly.
